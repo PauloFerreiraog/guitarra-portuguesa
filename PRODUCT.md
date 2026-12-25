@@ -24,6 +24,7 @@ Mãos ocupadas com o instrumento. Telemóvel em pé ou deitado, ou ecrã de PC.
 
 ## Capabilities and Constraints
 
+- Dois ecrãs: escolher o exercício e os parâmetros; praticar, sem opções à vista.
 - Ver, Adivinhar e Ouvir.
 - Português de Portugal.
 - Sem contas, sem dados guardados, sem dependências nem build. Funciona sem internet (PWA), com caminhos relativos.

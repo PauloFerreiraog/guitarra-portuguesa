@@ -125,7 +125,7 @@ function metrics() {
   const scroller = $('board-scroll');
   const width = scroller.clientWidth || 300;
   // clientHeight já desconta a barra de deslize, quando o browser lhe reserva espaço.
-  const gap = Math.max(22, Math.min(68, (scroller.clientHeight - FOOT - 2 * EDGE) / 6));
+  const gap = Math.max(22, Math.min(76, (scroller.clientHeight - FOOT - 2 * EDGE) / 6));
   const sizes = state.exercise === 'D' ? state.random.types.map(chordSize) : [size()];
   const reach = Math.max(4, ...sizes.map((n) => state.limit[n]));
   const fret = width >= 800 ? (width - 8) / MAX_FRET : Math.min(84, width / Math.max(5.6, reach + 0.3));
@@ -203,8 +203,7 @@ function openName(pc) {
 function scrollToShape(step) {
   const scroller = $('board-scroll');
   clearTimeout(scrollFallback);
-  // Tapada pelos parâmetros, perde a posição: volta a deslizar quando reaparecer.
-  if (!scroller.clientWidth) { scrolledTo = ''; return; }
+  if (!scroller.clientWidth) return;
   // Escondido, a escala volta à pestana: a posição não pode dar pistas.
   if (!step?.v || hidden()) {
     scrolledTo = '';
@@ -265,48 +264,25 @@ function emptyFix() {
 }
 
 function render() {
-  const step = current();
-  const n = size();
+  if ($('play').hidden) renderChoose();
+  else renderPlay();
+}
+
+function press(id, value) {
+  for (const button of $(id).querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', button.dataset.value === value);
+  }
+}
+
+// Ecrã de escolha: só os parâmetros do exercício escolhido, e se dá algum desenho.
+function renderChoose() {
   const random = state.exercise === 'D';
-  const count = random ? total() : steps.length;
-  const next = count > (random ? 1 : 0) ? steps[(index + 1) % steps.length] : null;
-  const shown = step ?? { root: state.root, type: state.type, v: null };
-
-  $('chord').textContent = random && !step ? 'Sem acorde' : chordName(shown);
-  $('counter').textContent = !count ? ''
-    : random ? `Acorde ${index + 1} · ${count} ${count === 1 ? 'desenho' : 'desenhos'}`
-      : `${index + 1} / ${count}`;
-  $('detail').textContent = step?.v ? `${INVERSIONS[step.v.inv]} · ${stringsText(step.v.group)}` : 'Sem desenho';
-  $('next').textContent = nextText(step, next);
-
-  const empty = !step?.v;
-  $('empty').hidden = !empty;
-  if (empty) {
-    const fix = emptyFix();
-    $('empty-text').textContent = fix.reason;
-    $('empty-fix').textContent = fix.label;
-  }
-  $('missing').hidden = !(missing.length && steps.length);
-  $('missing').textContent = `Sem desenho com este limite nas ${missing.map(stringsText).join(' e nas ')}.`;
-
-  $('board').setAttribute('aria-label', step?.v && !hidden()
-    ? step.v.frets.map((f, i) => `corda ${step.v.group[i]}, trasto ${f}`).join('; ')
-    : 'Desenho escondido');
-
-  const intervals = CHORDS[shown.type].intervals;
-  $('legend').innerHTML = (random && !step ? [] : intervals)
-    .map((interval, i) => `<li><svg viewBox="0 0 24 24" aria-hidden="true">${mark(i, 12, 12, 9)}</svg>${DEGREES[i]} (${INTERVAL_NAMES[interval]})</li>`)
-    .join('');
-  for (const [id, value] of [['exercises', state.exercise], ['practice', state.practice], ['dots', state.dots]]) {
-    for (const button of $(id).querySelectorAll('button')) {
-      button.setAttribute('aria-pressed', button.dataset.value === value);
-    }
-  }
+  press('exercises', state.exercise);
+  press('practice', state.practice);
   $('root-label').textContent = state.exercise === 'C' ? 'Tom inicial' : 'Tom';
-  $('card').classList.toggle('long-counter', random);
   $('quick').hidden = random;
+  $('options').hidden = random;
   $('random').hidden = !random;
-  $('limit-field').hidden = random; // no D está nos parâmetros, um por tipo
   if (random) renderRandom();
   $('group-field').hidden = state.exercise === 'B';
   $('zone-field').hidden = state.exercise !== 'B';
@@ -316,10 +292,49 @@ function render() {
   for (const el of document.querySelectorAll('[data-only="C"]')) el.hidden = state.exercise !== 'C';
   const fixed = state.exercise === 'C' && state.cmode === 'fixa';
   $('cinv-field').hidden = !fixed;
-  $('inversions').hidden = fixed || random;
+  $('inversions').hidden = fixed;
 
-  $('reveal').hidden = state.practice !== 'adivinhar' || revealed || empty;
-  $('listen').disabled = empty;
+  const empty = !steps.length;
+  $('empty').hidden = !empty;
+  if (empty) {
+    const fix = emptyFix();
+    $('empty-text').textContent = fix.reason;
+    $('empty-fix').textContent = fix.label;
+  }
+  // Desenhos em falta que não impedem de começar.
+  const gaps = state.exercise === 'C' ? steps.filter((s) => !s.v).length : 0;
+  const lacking = state.exercise === 'B' && missing.length ? `Sem desenho com este limite nas ${missing.map(stringsText).join(' e nas ')}.`
+    : gaps ? `${gaps} dos 12 tons ${gaps === 1 ? 'fica' : 'ficam'} sem desenho com esta abertura.` : '';
+  $('missing').hidden = empty || !lacking;
+  $('missing').textContent = lacking;
+  $('start').disabled = empty;
+}
+
+// Ecrã de prática: o acorde, a escala e o que se toca.
+function renderPlay() {
+  const step = current();
+  const random = state.exercise === 'D';
+  const count = random ? total() : steps.length;
+  const next = count > (random ? 1 : 0) ? steps[(index + 1) % steps.length] : null;
+
+  $('chord').textContent = chordName(step);
+  $('counter').textContent = random ? `Acorde ${index + 1} · ${count} ${count === 1 ? 'desenho' : 'desenhos'}`
+    : `${index + 1} / ${count}`;
+  $('detail').textContent = step.v ? `${INVERSIONS[step.v.inv]} · ${stringsText(step.v.group)}` : 'Sem desenho nesta abertura';
+  $('next').textContent = nextText(step, next);
+
+  $('board').setAttribute('aria-label', step.v && !hidden()
+    ? step.v.frets.map((f, i) => `corda ${step.v.group[i]}, trasto ${f}`).join('; ')
+    : 'Desenho escondido');
+
+  $('legend').innerHTML = CHORDS[step.type].intervals
+    .map((interval, i) => `<li><svg viewBox="0 0 24 24" aria-hidden="true">${mark(i, 12, 12, 9)}</svg>${DEGREES[i]} (${INTERVAL_NAMES[interval]})</li>`)
+    .join('');
+  press('dots', state.dots);
+  $('card').classList.toggle('long-counter', random);
+
+  $('reveal').hidden = state.practice !== 'adivinhar' || revealed || !step.v;
+  $('listen').disabled = !step.v;
   $('prev').disabled = random ? index === 0 : count < 2;
   $('forward').disabled = count < 2;
 
@@ -327,6 +342,50 @@ function render() {
   drawBoard(step);
   scrollToShape(step);
 }
+
+// ---------- Os dois ecrãs ----------
+
+const EXERCISES = { A: 'Pela escala', B: 'Pelas cordas', C: 'Ciclo', D: 'Aleatório' };
+let chooseScroll = [0, 0];
+const scrollers = () => [document.querySelector('.choose-body'), $('settings')];
+
+// Sempre uma sessão nova, desde o primeiro acorde. Uma escolha vazia não começa.
+function enter() {
+  if (!$('play').hidden || !steps.length) return;
+  chooseScroll = scrollers().map((el) => el.scrollTop);
+  $('choose').hidden = true;
+  $('play').hidden = false;
+  scrolledTo = '';
+  rebuild();
+  $('card').focus({ preventScroll: true });
+  $('announce').textContent = `A praticar: exercício ${state.exercise}, ${EXERCISES[state.exercise]}.`;
+}
+
+function leave() {
+  if ($('play').hidden) return;
+  clearTimeout(scrollFallback);
+  listenGain?.disconnect();
+  $('play').hidden = true;
+  $('choose').hidden = false;
+  render();
+  scrollers().forEach((el, i) => { el.scrollTop = chooseScroll[i]; });
+  $('start').focus({ preventScroll: true });
+  $('announce').textContent = 'Escolher o exercício.';
+}
+
+// O voltar do telemóvel sai do exercício: a prática tem a sua entrada no historial.
+function start() {
+  enter();
+  if (!$('play').hidden && !history.state?.play) history.pushState({ play: true }, '');
+}
+
+function finish() {
+  if ($('play').hidden) return; // um segundo toque não pode recuar para fora da app
+  leave();
+  if (history.state?.play) history.back();
+}
+
+addEventListener('popstate', (e) => (e.state?.play ? enter() : leave()));
 
 // Controlos que dependem do número de notas do acorde.
 function fillChordControls() {
@@ -368,21 +427,6 @@ function paramLabel(key, value) {
   return INVERSIONS[value];
 }
 
-function summary() {
-  const { roots, types, from, to } = state.random;
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const names = types.map((t) => CHORDS[t].label.replace(/^[MD]/, (c) => c.toLowerCase()));
-  const picked = (key) => visibleValues(key).filter((v) => state.random[key].includes(v)).length;
-  const parts = [
-    roots.length === 1 ? rootName(roots[0], state.names) : plural(roots.length, 'tom', 'tons'),
-    types.length && types.length <= 2 ? names.join(' e ') : plural(types.length, 'tipo', 'tipos'),
-  ];
-  if (types.length) parts.push(plural(picked('groups'), 'grupo', 'grupos'));
-  if (picked('inversions') < visibleValues('inversions').length) parts.push(plural(picked('inversions'), 'inversão', 'inversões'));
-  if (from > 0 || to < MAX_FRET) parts.push(`trastos ${from}–${to}`);
-  return parts.join(', ');
-}
-
 function buildRandom() {
   for (const key of Object.keys(PARAMS)) {
     $(`p-${key}`).querySelector('.chips').innerHTML = PARAMS[key]
@@ -410,7 +454,6 @@ function renderRandom() {
     $(`limit${n}`).value = state.limit[n];
     $(`limit${n}-field`).hidden = !chosenSizes().includes(n);
   }
-  $('summary').textContent = summary();
 }
 
 for (const key of Object.keys(PARAMS)) {
@@ -538,6 +581,8 @@ onClick('prev', () => move(-1));
 onClick('forward', () => move(1));
 onClick('reveal', reveal);
 onClick('listen', listen);
+onClick('start', start);
+onClick('exit', finish);
 onClick('empty-fix', () => {
   const n = size();
   const fix = emptyFix();
@@ -557,6 +602,8 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if ($('play').hidden) return;
+  if (e.key === 'Escape') { finish(); return; }
   if (e.altKey || e.ctrlKey || e.metaKey || e.target.matches('select, input:not([type="checkbox"])')) return;
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     if (e.target.id === 'board-scroll') return; // as setas deslizam a escala
@@ -564,14 +611,18 @@ document.addEventListener('keydown', (e) => {
     move(e.key === 'ArrowLeft' ? -1 : 1);
   } else if (e.key === ' ' && state.practice === 'adivinhar') {
     // Com foco por teclado num controlo, o espaço continua a ativá-lo.
-    if (e.target.matches('button:focus-visible, summary:focus-visible, input:focus-visible')) return;
+    if (e.target.matches('button:focus-visible, input:focus-visible')) return;
     e.preventDefault();
     reveal();
   }
 });
 
 // A escala é desenhada à medida do espaço que tem.
-const resized = new ResizeObserver(() => { drawBoard(current()); scrollToShape(current()); });
+const resized = new ResizeObserver(() => {
+  if ($('play').hidden) return;
+  drawBoard(current());
+  scrollToShape(current());
+});
 resized.observe($('board-wrap'));
 resized.observe($('board-scroll')); // a barra de deslize também muda o espaço
 
@@ -586,16 +637,6 @@ $('card').addEventListener('pointerup', (e) => {
   const button = $(dx < 0 ? 'forward' : 'prev');
   if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy) && !button.disabled) move(dx < 0 ? 1 : -1);
 });
-
-// No telemóvel só há lugar para um painel de cada vez.
-const PANELS = ['options', 'random'];
-const desktop = matchMedia('(min-width: 1000px) and (min-height: 501px)');
-for (const id of PANELS) {
-  $(id).addEventListener('toggle', () => {
-    if ($(id).open && !desktop.matches) for (const other of PANELS) if (other !== id) $(other).open = false;
-  });
-}
-onClick('done', () => { for (const id of PANELS) $(id).open = false; });
 
 $('type').innerHTML = [[3, 'Tríades'], [4, 'Tétrades']]
   .map(([n, label]) => `<optgroup label="${label}">${Object.entries(CHORDS)
@@ -612,6 +653,8 @@ fillRoots();
 fillChordControls();
 buildRandom();
 rebuild();
+// Recarregar abre sempre na escolha.
+if (history.state?.play) history.back();
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((registration) => {

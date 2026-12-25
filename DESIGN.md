@@ -32,9 +32,19 @@ Barlow Semi Condensed 500, 600 e 700 (local, OFL) em toda a interface, listas in
 
 ## Disposição
 
-- **Telemóvel em pé:** título e Opções, exercícios, escolhas, acorde, escala (ocupa o que sobra), legenda, barra com o gesto principal.
-- **Telemóvel deitado:** comandos numa coluna à direita; a escala ocupa toda a largura restante.
-- **PC (≥ 1000 px):** comandos à esquerda, acorde e escala inteira à direita.
+Dois ecrãs, nunca misturados.
+
+**Escolher** (abre a app): os quatro exercícios numa só lista, cada um com uma frase; por baixo, só os parâmetros do escolhido, a prática (Ver ou Adivinhar) e, mais discretas, a afinação e os nomes das notas. "Começar" fica preso em baixo; é aí que aparece o aviso de uma escolha sem desenhos, com o botão que a resolve.
+
+- **Telemóvel em pé:** uma coluna que desliza, com "Começar" fixo.
+- **Telemóvel deitado:** exercícios à esquerda, parâmetros à direita.
+- **PC (≥ 1000 px):** duas colunas centradas.
+
+**A praticar**: só o que serve para tocar.
+
+- **Telemóvel em pé:** "Terminar" e "Ouvir" no topo, acorde, escala (ocupa o que sobra), legenda, barra com o gesto principal.
+- **Telemóvel deitado:** acorde, escala e legenda à esquerda; comandos numa coluna à direita, "Terminar" no topo e "Seguinte" em baixo.
+- **PC (≥ 1000 px):** a mesma ordem do telemóvel em pé, com a escala inteira.
 
 ## Regras
 
@@ -42,5 +52,7 @@ Barlow Semi Condensed 500, 600 e 700 (local, OFL) em toda a interface, listas in
 - Em Adivinhar a escala volta à pestana e só desliza ao mostrar. O tamanho do desenho depende do ecrã e das escolhas, nunca do acorde atual.
 - Um só botão grande de cada vez: Seguinte, ou Mostrar enquanto o desenho está escondido.
 - "A seguir" diz apenas o que muda.
-- Alvos de toque com pelo menos 44 px; foco visível; sem movimento com `prefers-reduced-motion`.
+- "Começar" abre sempre uma sessão nova; "Terminar", o voltar do telemóvel e Escape regressam à escolha com tudo como estava. Recarregar abre na escolha.
+- O foco do teclado e um anúncio para leitores de ecrã acompanham a mudança de ecrã.
+- Alvos de toque com pelo menos 44 px; foco visível; a passagem entre ecrãs é um esbatimento curto, sem movimento com `prefers-reduced-motion`.
 - Sem rede: letra e ícones no repositório e na cache do `sw.js`.
