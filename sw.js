@@ -1,10 +1,11 @@
 // Mudar a versão em cada publicação: é isso que leva os ficheiros novos ao telemóvel.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const PREFIX = 'guitarra-portuguesa-';
 const CACHE = PREFIX + VERSION;
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'music.js',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
+  'icon-maskable-512.png', 'apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (event) => {

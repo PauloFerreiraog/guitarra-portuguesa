@@ -95,9 +95,18 @@ h2 { margin: 0 auto 0 0; font-size: .95rem; }
 
 .start-bar { border-top: 1px solid var(--hair); padding: 8px 16px max(8px, env(safe-area-inset-bottom)); }
 .start-bar > * { max-width: 640px; margin-inline: auto; }
-#start { display: block; width: 100%; min-height: 48px; font-size: 1.15rem; }
+.start-row { display: flex; gap: 8px; }
+#start { flex: 1; min-height: 48px; font-size: 1.15rem; }
+#install { color: var(--link); }
 .notice { border: 1px solid #e0c97f; background: #fcf8e3; color: #6d5527; border-radius: 4px; padding: 8px 12px; margin-bottom: 8px; }
 .notice button { margin-top: 6px; }
+
+/* Instruções de instalação no iPhone e no iPad. */
+dialog { width: min(360px, calc(100% - 32px)); padding: 16px; color: var(--ink); border: 1px solid var(--line); border-radius: 4px; }
+dialog::backdrop { background: rgb(0 0 0 / .4); }
+dialog ol { margin: 12px 0; padding-left: 1.4em; }
+dialog li + li { margin-top: 8px; }
+dialog form { text-align: right; }
 
 /* ---------- A praticar: acorde, braço, quatro botões ---------- */
 #play { display: flex; flex-direction: column; }

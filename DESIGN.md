@@ -32,7 +32,7 @@ Helvetica ou Arial do sistema.
 
 Uma coluna em todos os ecrãs.
 
-**Escolher:** os quatro exercícios em separadores, os parâmetros do escolhido, "Do trasto" e "Ao trasto" (partilhados pelos quatro), "Definições" recolhidas (afinação, nomes, texto nas marcas) e "Começar" fixo em baixo. Quando falta algum desenho, um só aviso diz porquê e tem o botão que resolve.
+**Escolher:** os quatro exercícios em separadores, os parâmetros do escolhido, "Do trasto" e "Ao trasto" (partilhados pelos quatro), "Definições" recolhidas (afinação, nomes, texto nas marcas) e "Começar" fixo em baixo, com "Instalar" discreto à esquerda quando a app pode ser instalada. Quando falta algum desenho, um só aviso diz porquê e tem o botão que resolve.
 
 **A praticar:** acorde e inversão, braço, uma barra com Terminar, Ouvir, Anterior e Seguinte (ou Mostrar).
 
