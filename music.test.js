@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CHORDS, ROOTS, TUNINGS, MAX_FRET, groups, chordSize, spell, noteName, span,
+  CHORDS, ROOTS, TUNINGS, MAX_FRET, DEFAULT_ZONE, lacking, sequenceFix, groups, chordSize, spell, noteName, span,
   voicings, pingPong, sequenceA, sequenceB, sequenceC, randomPool, randomStep, randomFix,
 } from './music.js';
 
@@ -241,4 +241,67 @@ test('D: qualquer escolha de um só acorde, grupo e inversão tem correção que
       }
     }
   }
+});
+
+// ---------- Zona por defeito ----------
+
+const zoned = { ...base, ...DEFAULT_ZONE, direction: 5, inversions: [0, 1, 2] };
+const inside = (v, from = 0, to = 12) => v.frets.every((f) => f >= from && f <= to);
+
+test('zona por defeito 0 a 12: Dó maior, cordas 3-2-1, limite 4 dá só 3-3-5 e 8-7-8', () => {
+  assert.deepEqual(DEFAULT_ZONE, { from: 0, to: 12 });
+  assert.deepEqual(frets(voicings(zoned)), ['3-3-5', '8-7-8']);
+  assert.deepEqual(frets(sequenceA(zoned).map((s) => s.v)), ['3-3-5', '8-7-8']);
+});
+
+test('a zona vale para B, C (nas duas formas) e D, e C começa na posição mais grave dentro dela', () => {
+  const zone = { from: 5, to: 12 };
+  const o = { ...zoned, ...zone };
+  const b = sequenceB(o);
+  assert.ok(b.steps.every((s) => inside(s.v, 5, 12)));
+  assert.equal(b.zones, voicings({ ...o, group: [6, 5, 4] }).length);
+  for (const mode of ['proxima', 'fixa']) {
+    const steps = sequenceC({ ...o, mode, inversion: 0 });
+    assert.ok(steps.every((s) => !s.v || inside(s.v, 5, 12)), mode);
+    assert.deepEqual(steps[0].v, voicings({ ...o, inversions: mode === 'fixa' ? [0] : o.inversions })[0]);
+  }
+  assert.equal(sequenceC(o)[0].v.frets.join('-'), '8-7-8');
+  const pool = randomPool({ ...params, ...DEFAULT_ZONE });
+  assert.ok(pool.every((c) => c.shapes.every((v) => inside(v))));
+});
+
+test('o aviso aponta a causa certa e a correção não deixa nada em falta', () => {
+  const check = (exercise, o, cause) => {
+    assert.ok(lacking(exercise, o) > 0, `${exercise} ${cause}`);
+    const fix = sequenceFix(exercise, o);
+    assert.equal(fix.cause, cause, `${exercise} ${cause}`);
+    assert.equal(lacking(exercise, { ...o, ...fix.patch }), 0, `${exercise} ${cause}`);
+  };
+  for (const exercise of ['A', 'B', 'C']) assert.equal(sequenceFix(exercise, zoned), null);
+  check('A', { ...zoned, from: 10, to: 10 }, 'zone');
+  check('B', { ...zoned, from: 10, to: 10 }, 'zone');
+  check('C', { ...zoned, from: 3, to: 5 }, 'zone');
+  check('C', { ...zoned, type: 'maj7', group: [4, 3, 2, 1], limit: 4, mode: 'fixa', inversion: 1 }, 'limit');
+  assert.equal(sequenceFix('A', { ...zoned, inversions: [] }).cause, 'inversions');
+});
+
+test('qualquer escolha de A, B ou C numa zona apertada tem correção que resulta', () => {
+  for (const type of Object.keys(CHORDS)) {
+    const size = chordSize(type);
+    for (const group of groups(size)) {
+      for (let inversion = 0; inversion < size; inversion++) {
+        for (const exercise of ['A', 'B', 'C']) {
+          const o = { ...zoned, type, group, mode: 'fixa', inversion, inversions: [inversion], limit: 3, from: 7, to: 9 };
+          const fix = sequenceFix(exercise, o);
+          if (fix) assert.equal(lacking(exercise, { ...o, ...fix.patch }), 0, `${exercise} ${type} ${group} ${inversion}`);
+        }
+      }
+    }
+  }
+});
+
+test('D: até ao 12 a correção de uma zona sem desenhos alarga a zona', () => {
+  const p = { ...params, roots: [C], types: ['maj'], groups: ['321'], inversions: [1], ...DEFAULT_ZONE };
+  assert.equal(randomPool(p).length, 0); // Dó maior, 1.ª inversão nas 3-2-1: só em 12-10-13
+  assert.equal(randomFix(p).cause, 'zone');
 });

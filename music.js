@@ -1,6 +1,8 @@
 // Cálculo puro: afinações, acordes, posições e sequências. Sem DOM.
 
 export const MAX_FRET = 22;
+// Zona com que a app abre: só entram desenhos com todos os trastos aqui dentro.
+export const DEFAULT_ZONE = { from: 0, to: 12 };
 
 // Índice 0 = 1.ª corda (a mais aguda). Valores MIDI.
 export const TUNINGS = {
@@ -76,7 +78,7 @@ export function span(frets) {
  * Todas as posições fechadas de um acorde num grupo de cordas, da mais grave para a mais aguda.
  * frets/midis/tones seguem a ordem do grupo (corda grave primeiro); tones[i] é o grau (0 = fundamental).
  */
-export function voicings({ root, type, group, tuning = 'lisboa', limit = Infinity, inversions }) {
+export function voicings({ root, type, group, tuning = 'lisboa', limit = Infinity, inversions, from = 0, to = MAX_FRET }) {
   const { intervals } = CHORDS[type];
   const size = intervals.length;
   const open = group.map((s) => TUNINGS[tuning][s - 1]);
@@ -90,7 +92,7 @@ export function voicings({ root, type, group, tuning = 'lisboa', limit = Infinit
       const midis = [open[0] + bass];
       for (let i = 1; i < size; i++) midis.push(midis[i - 1] + mod12(pcs[i] - midis[i - 1]));
       const frets = midis.map((m, i) => m - open[i]);
-      if (frets.some((f) => f < 0 || f > MAX_FRET) || span(frets) > limit) continue;
+      if (frets.some((f) => f < from || f > to) || span(frets) > limit) continue;
       const mean = frets.reduce((a, b) => a + b, 0) / size;
       result.push({ inv, group, frets, midis, tones, mean });
     }
@@ -142,17 +144,44 @@ export function sequenceC(o) {
   });
 }
 
+// A, B e C. Quanto falta: A 0 ou 1; B grupos de cordas sem desenho; C tons do ciclo sem desenho.
+export function lacking(exercise, o) {
+  if (exercise === 'B') return sequenceB(o).missing.length;
+  if (exercise === 'C') return sequenceC(o).filter((s) => !s.v).length;
+  return voicings(o).length ? 0 : 1;
+}
+
+/**
+ * A alteração mais pequena que não deixa nada em falta: primeiro alargar a zona, depois a abertura,
+ * depois as duas. Devolve { cause, patch } como randomFix, ou null se não faltar nada.
+ */
+export function sequenceFix(exercise, o) {
+  const all = Array.from({ length: chordSize(o.type) }, (_, i) => i);
+  const fixed = exercise === 'C' && o.mode === 'fixa';
+  if (!fixed && !o.inversions.length) return { cause: 'inversions', patch: { inversions: all } };
+  if (!lacking(exercise, o)) return null;
+  const zone = { from: 0, to: MAX_FRET };
+  const wider = [4, 5, 6, 7].filter((limit) => limit > o.limit);
+  const tries = [
+    ['zone', zone],
+    ...wider.map((limit) => ['limit', { limit }]),
+    ...wider.map((limit) => ['limit', { ...zone, limit }]),
+  ];
+  const found = tries.find(([, patch]) => !lacking(exercise, { ...o, ...patch }));
+  if (found) return { cause: found[0], patch: found[1] };
+  return { cause: 'inversions', patch: { ...zone, limit: 7, inversions: all } };
+}
+
 // D. Aleatório. Os acordes que a escolha permite, cada um com os seus desenhos.
 // groups: nomes como '321'; limit: abertura por número de notas ({ 3: 4, 4: 6 }).
-export function randomPool({ roots, types, groups: chosen, inversions, tuning, limit, from = 0, to = MAX_FRET }) {
+export function randomPool({ roots, types, groups: chosen, inversions, tuning, limit, from, to }) {
   const pool = [];
   for (const root of roots) {
     for (const type of types) {
       const size = chordSize(type);
       const shapes = groups(size)
         .filter((group) => chosen.includes(group.join('')))
-        .flatMap((group) => voicings({ root, type, group, tuning, inversions, limit: limit[size] }))
-        .filter((v) => v.frets.every((f) => f >= from && f <= to));
+        .flatMap((group) => voicings({ root, type, group, tuning, inversions, limit: limit[size], from, to }));
       if (shapes.length) pool.push({ root, type, shapes });
     }
   }

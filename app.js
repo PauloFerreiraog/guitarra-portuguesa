@@ -1,26 +1,26 @@
 import {
   CHORDS, ROOTS, TUNINGS, MAX_FRET, INTERVAL_NAMES, groups, chordSize, defaultLimit,
-  spell, noteName, rootName, sequenceA, sequenceB, sequenceC, randomPool, randomStep, randomFix,
+  DEFAULT_ZONE, spell, noteName, rootName, sequenceA, sequenceB, sequenceC, sequenceFix,
+  randomPool, randomStep, randomFix,
 } from './music.js';
 
 const $ = (id) => document.getElementById(id);
 const INVERSIONS = ['Fundamental', '1.ª inversão', '2.ª inversão', '3.ª inversão'];
 
 const state = {
-  exercise: 'A', practice: 'ver', root: 0, type: 'maj', tuning: 'lisboa',
+  exercise: 'A', root: 0, type: 'maj', tuning: 'lisboa',
   group: { 3: 3, 4: 2 }, // índice em groups(); por defeito as cordas mais agudas
   limit: { 3: defaultLimit('maj'), 4: defaultLimit('maj7') },
   inversions: { 3: [0, 1, 2], 4: [0, 1, 2, 3] },
   zone: 0, direction: 5, cmode: 'proxima', cinv: 0,
   names: 'solfejo', dots: 'nota',
+  frets: { ...DEFAULT_ZONE }, // "Do trasto" e "Ao trasto": um só valor para os quatro exercícios
   // Parâmetros do exercício D.
   random: {
     roots: ROOTS.map((_, i) => i),
     types: ['maj', 'min'],
     groups: [...groups(3), ...groups(4)].map((g) => g.join('')),
     inversions: [0, 1, 2, 3],
-    from: 0,
-    to: MAX_FRET,
   },
 };
 
@@ -35,16 +35,16 @@ let pool = []; // D: acordes possíveis
 
 const size = () => chordSize(state.type);
 const current = () => steps[index] ?? null;
-const hidden = () => state.practice === 'adivinhar' && !revealed;
 const chordName = (s) => rootName(s.root, state.names) + CHORDS[s.type].suffix;
 // Hífen inseparável: "3-2-1" nunca parte a meio.
 const stringsText = (group) => `cordas ${group.join('\u2011')}`;
 
 // ---------- Sequência ----------
 
-function rebuild() {
+// Parâmetros dos exercícios A, B e C.
+function options() {
   const n = size();
-  const options = {
+  return {
     root: state.root,
     type: state.type,
     group: groups(n)[state.group[n]],
@@ -55,27 +55,31 @@ function rebuild() {
     direction: state.direction,
     mode: state.cmode,
     inversion: Math.min(state.cinv, n - 1),
+    ...state.frets,
   };
+}
+
+function rebuild() {
   missing = [];
   if (state.exercise === 'D') {
     pool = randomPool(randomParams());
     const first = randomStep(pool, null, Math.random);
     steps = first ? [first] : []; // goTo sorteia o resto
-  } else if (state.exercise === 'A') steps = sequenceA(options);
+  } else if (state.exercise === 'A') steps = sequenceA(options());
   else if (state.exercise === 'B') {
-    const result = sequenceB(options);
+    const result = sequenceB(options());
     steps = result.steps;
     zones = result.zones;
     missing = result.missing;
     state.zone = result.zone;
   } else {
-    steps = sequenceC(options);
+    steps = sequenceC(options());
     if (steps.every((s) => !s.v)) steps = [];
   }
   goTo(0);
 }
 
-const randomParams = () => ({ ...state.random, tuning: state.tuning, limit: state.limit });
+const randomParams = () => ({ ...state.random, ...state.frets, tuning: state.tuning, limit: state.limit });
 const total = () => pool.reduce((sum, c) => sum + c.shapes.length, 0);
 
 function goTo(i) {
@@ -95,7 +99,7 @@ function move(delta) {
 }
 
 function reveal() {
-  if (state.practice !== 'adivinhar' || revealed) return;
+  if (revealed) return;
   revealed = true;
   render();
 }
@@ -118,6 +122,9 @@ function mark(tone, x, y, r) {
   return `<polygon ${cls} points="${points.map(([px, py]) => `${x + px * r},${y + py * r}`).join(' ')}"/>`;
 }
 
+// Com a zona até ao 12, o braço acaba no 12 e as casas crescem.
+const lastFret = () => (state.frets.to <= 12 ? 12 : MAX_FRET);
+
 // Medidas em píxeis reais. Só dependem do espaço e das escolhas, nunca do desenho atual:
 // assim o tamanho não muda de acorde para acorde nem denuncia a posição.
 function metrics() {
@@ -130,9 +137,10 @@ function metrics() {
   const sizes = state.exercise === 'D' ? state.random.types.map(chordSize) : [size()];
   const reach = Math.max(4, ...sizes.map((n) => state.limit[n]));
   const smallest = innerWidth > innerHeight ? 34 : Math.min(44, width / (reach + 0.3));
-  const fret = Math.max(smallest, Math.min(72, (width - 8) / MAX_FRET));
-  const r = Math.min(fret * 0.49, gap * 0.45, 26);
-  return { gap, fret, r, height: gap * 6 + 2 * EDGE + FOOT, width: fret * MAX_FRET + 8 };
+  const last = lastFret();
+  const fret = Math.max(smallest, Math.min(last === MAX_FRET ? 72 : 110, (width - 8) / last));
+  const r = Math.min(fret * 0.44, gap * 0.45, 26); // 0.44: o losango cabe inteiro no 1.º trasto
+  return { gap, fret, r, last, height: gap * 6 + 2 * EDGE + FOOT, width: fret * last + 8 };
 }
 
 const stringY = (s, m) => EDGE + m.gap * (s - 0.5);
@@ -161,14 +169,14 @@ function drawBoard(step) {
   const m = metrics();
   const group = step?.v?.group ?? ('BD'.includes(state.exercise) ? [] : groups(size())[state.group[size()]]);
   const dim = (s) => group.length > 0 && !group.includes(s);
-  const shape = step?.v && !hidden() ? step.v : null;
+  const shape = revealed ? step?.v : null;
   const bottom = m.gap * 6 + 2 * EDGE;
   let board = '';
   let open = '';
-  for (const f of MARKED) {
+  for (const f of MARKED.filter((f) => f <= m.last)) {
     for (const y of f === 12 ? [2, 4] : [3]) board += `<circle cx="${fretX(f, m)}" cy="${EDGE + m.gap * y}" r="${Math.min(9, m.fret * 0.14)}" fill="#e3e3e3"/>`;
   }
-  for (let f = 0; f <= MAX_FRET; f++) {
+  for (let f = 0; f <= m.last; f++) {
     if (f) board += `<rect x="${f * m.fret - 1}" y="${stringY(1, m)}" width="2" height="${m.gap * 5}" fill="#bbb"/>`;
     // Só os trastos marcados levam número.
     if (MARKED.includes(f)) board += `<text class="number" x="${fretX(f, m)}" y="${bottom + FOOT / 2}">${f}</text>`;
@@ -180,7 +188,7 @@ function drawBoard(step) {
     board += course(s, 0, m.width, m, dim(s));
     const i = shape ? shape.group.indexOf(s) : -1;
     if (i >= 0 && shape.frets[i] === 0) {
-      open += dot(step, i, OPEN_WIDTH / 2 - 2, y, { ...m, r: Math.min(m.r, 20) });
+      open += dot(step, i, OPEN_WIDTH / 2 - 2, y, { ...m, r: Math.min(m.r, 16.5) });
     } else {
       open += `<g opacity="${dim(s) ? 0.65 : 1}"><rect x="3" y="${y - 11}" width="32" height="22" fill="none"/>`
         + `<text class="string-name" x="19" y="${y + 1}">${openName(TUNINGS[state.tuning][s - 1] % 12)}</text></g>`;
@@ -207,7 +215,7 @@ function scrollToShape(step) {
   clearTimeout(scrollFallback);
   if (!scroller.clientWidth) return;
   // Escondido, a escala volta à pestana: a posição não pode dar pistas.
-  if (!step?.v || hidden()) {
+  if (!step?.v || !revealed) {
     scrolledTo = '';
     const home = () => scroller.scrollTo({ left: 0, behavior: 'auto' });
     home();
@@ -242,14 +250,19 @@ const FIXES = {
   types: ['Nenhum tipo de acorde está escolhido.', 'Escolher maior e menor'],
   groups: ['Nenhum grupo de cordas escolhido serve estes acordes.', 'Escolher todos os grupos'],
   inversions: ['As inversões escolhidas não dão nenhum desenho.', 'Ativar todas as inversões'],
-  zone: ['Nenhum desenho cabe nesta zona da escala.', 'Usar toda a escala (0 a 22)'],
+  zone: ['', 'Usar toda a escala (0 a 22)'],
   limit: ['Nenhum desenho cabe nesta abertura com estas escolhas.', 'Aumentar a abertura'],
 };
 
-function emptyFix() {
+const zoneText = () => `entre os trastos ${state.frets.from} e ${state.frets.to}`;
+
+// O aviso do ecrã de escolha: o que falta, porquê, e o botão que resolve. null se não faltar nada.
+function notice() {
   if (state.exercise === 'D') {
+    if (steps.length) return null;
     const { cause, patch } = randomFix(randomParams());
     let [reason, label] = FIXES[cause];
+    if (cause === 'zone') reason = `Nenhum desenho cabe ${zoneText()}.`;
     if (cause === 'limit') {
       const values = [...new Set(state.random.types.map(chordSize))]
         .map((size) => `${patch.limit[size]} nas ${size === 3 ? 'tríades' : 'tétrades'}`);
@@ -257,12 +270,25 @@ function emptyFix() {
     }
     return { reason, label, patch };
   }
-  const n = size();
-  const fixed = state.exercise === 'C' && state.cmode === 'fixa';
-  if (!fixed && !state.inversions[n].length) return { label: 'Ativar todas as inversões', reason: 'Nenhuma inversão está escolhida.' };
-  const reason = `Nenhum desenho cabe numa abertura de ${state.limit[n]} trastos com estas escolhas.`;
-  if (state.limit[n] < 7) return { label: `Aumentar o limite para ${state.limit[n] + 1}`, reason, limit: state.limit[n] + 1 };
-  return { label: 'Ativar todas as inversões', reason };
+  const o = options();
+  const fix = sequenceFix(state.exercise, o);
+  if (!fix) return null;
+  const { cause, patch } = fix;
+  if (cause === 'inversions' && !o.inversions.length && !(state.exercise === 'C' && state.cmode === 'fixa')) {
+    return { reason: 'Nenhuma inversão está escolhida.', label: FIXES.inversions[1], patch };
+  }
+  const gaps = steps.filter((s) => !s.v).length;
+  const what = !steps.length ? 'Nenhum desenho cabe'
+    : state.exercise === 'B' ? `Sem desenho nas ${missing.map(stringsText).join(' e nas ')}`
+      : `${gaps} dos 12 tons ${gaps === 1 ? 'fica' : 'ficam'} sem desenho`;
+  const opening = `numa abertura de ${o.limit} trastos`;
+  const why = cause === 'zone' ? zoneText()
+    : cause === 'inversions' ? 'com estas inversões'
+      : 'from' in patch ? `${zoneText()} ${opening}` : opening;
+  const label = cause === 'zone' ? FIXES.zone[1]
+    : cause === 'inversions' ? FIXES.inversions[1]
+      : `Aumentar o limite para ${patch.limit}${'from' in patch ? ', em toda a escala' : ''}`;
+  return { reason: `${what} ${why}.`, label, patch };
 }
 
 function render() {
@@ -280,13 +306,14 @@ function press(id, value) {
 function renderChoose() {
   const random = state.exercise === 'D';
   press('exercises', state.exercise);
-  press('practice', state.practice);
   press('dots', state.dots);
   $('root-label').textContent = state.exercise === 'C' ? 'Tom inicial' : 'Tom';
   $('quick').hidden = random;
   $('options').hidden = random;
   $('random').hidden = !random;
   if (random) renderRandom();
+  $('from').value = state.frets.from;
+  $('to').value = state.frets.to;
   $('group-field').hidden = state.exercise === 'B';
   $('zone-field').hidden = state.exercise !== 'B';
   $('zone-label').textContent = zones ? `Zona ${state.zone + 1} de ${zones}` : 'Sem zonas';
@@ -297,19 +324,15 @@ function renderChoose() {
   $('cinv-field').hidden = !fixed;
   $('inversions').hidden = fixed;
 
+  // Sem nenhum desenho não se começa; com alguns em falta, começa-se e o aviso fica.
   const empty = !steps.length;
-  $('empty').hidden = !empty;
-  if (empty) {
-    const fix = emptyFix();
-    $('empty-text').textContent = fix.reason;
-    $('empty-fix').textContent = fix.label;
+  const fix = notice();
+  $('notice').hidden = !fix;
+  if (fix) {
+    $('notice-text').textContent = fix.reason;
+    $('notice-fix').textContent = fix.label;
+    $('notice-fix').classList.toggle('primary', empty);
   }
-  // Desenhos em falta que não impedem de começar.
-  const gaps = state.exercise === 'C' ? steps.filter((s) => !s.v).length : 0;
-  const lacking = state.exercise === 'B' && missing.length ? `Sem desenho com este limite nas ${missing.map(stringsText).join(' e nas ')}.`
-    : gaps ? `${gaps} dos 12 tons ${gaps === 1 ? 'fica' : 'ficam'} sem desenho com esta abertura.` : '';
-  $('missing').hidden = empty || !lacking;
-  $('missing').textContent = lacking;
   $('start').disabled = empty;
 }
 
@@ -318,19 +341,19 @@ function renderPlay() {
   const step = current();
   const random = state.exercise === 'D';
   const count = random ? total() : steps.length;
-  const next = count > (random ? 1 : 0) ? steps[(index + 1) % steps.length] : null;
+  const next = count > 1 ? steps[(index + 1) % steps.length] : null;
 
   $('chord').textContent = chordName(step);
   // As cordas só se escrevem quando o desenho não as mostra.
   $('detail').textContent = !step.v ? 'Sem desenho nesta abertura'
-    : INVERSIONS[step.v.inv] + (hidden() ? ` · ${stringsText(step.v.group)}` : '');
+    : INVERSIONS[step.v.inv] + (revealed ? '' : ` · ${stringsText(step.v.group)}`);
   $('next').textContent = nextText(step, next);
 
-  $('board').setAttribute('aria-label', step.v && !hidden()
+  $('board').setAttribute('aria-label', step.v && revealed
     ? step.v.frets.map((f, i) => `corda ${step.v.group[i]}, trasto ${f}`).join('; ')
     : 'Desenho escondido');
 
-  $('reveal').hidden = state.practice !== 'adivinhar' || revealed || !step.v;
+  $('reveal').hidden = revealed || !step.v;
   $('listen').disabled = !step.v;
   $('prev').disabled = random ? index === 0 : count < 2;
   $('forward').disabled = count < 2;
@@ -429,8 +452,6 @@ function buildRandom() {
     $(`p-${key}`).querySelector('.chips').innerHTML = PARAMS[key]
       .map((value) => `<button type="button" data-value="${value}"></button>`).join('');
   }
-  const frets = Array.from({ length: MAX_FRET + 1 }, (_, f) => `<option value="${f}">${f}</option>`).join('');
-  $('from').innerHTML = $('to').innerHTML = frets;
   for (const n of [3, 4]) $(`limit${n}`).innerHTML = $('limit').innerHTML;
 }
 
@@ -445,8 +466,6 @@ function renderRandom() {
     }
   }
   $('no-groups').hidden = state.random.types.length > 0;
-  $('from').value = state.random.from;
-  $('to').value = state.random.to;
   for (const n of [3, 4]) {
     $(`limit${n}`).value = state.limit[n];
     $(`limit${n}-field`).hidden = !chosenSizes().includes(n);
@@ -534,7 +553,6 @@ const onChange = (id, handler) => $(id).addEventListener('change', (e) => handle
 
 const SWITCHES = [
   ['exercises', 'exercise', rebuild],
-  ['practice', 'practice', () => { revealed = false; render(); }],
   ['dots', 'dots', render],
 ];
 for (const [id, key, after] of SWITCHES) {
@@ -560,8 +578,8 @@ option('group', (v) => { state.group[size()] = +v; });
 option('tuning', (v) => { state.tuning = v; });
 option('limit', (v) => { state.limit[size()] = +v; });
 // A zona nunca fica ao contrário: o outro extremo acompanha.
-option('from', (v) => { state.random.from = +v; state.random.to = Math.max(state.random.to, +v); });
-option('to', (v) => { state.random.to = +v; state.random.from = Math.min(state.random.from, +v); });
+option('from', (v) => { state.frets.from = +v; state.frets.to = Math.max(state.frets.to, +v); });
+option('to', (v) => { state.frets.to = +v; state.frets.from = Math.min(state.frets.from, +v); });
 option('limit3', (v) => { state.limit[3] = +v; fillChordControls(); });
 option('limit4', (v) => { state.limit[4] = +v; fillChordControls(); });
 option('direction', (v) => { state.direction = +v; });
@@ -580,15 +598,18 @@ onClick('reveal', reveal);
 onClick('listen', listen);
 onClick('start', start);
 onClick('exit', finish);
-onClick('empty-fix', () => {
+onClick('notice-fix', () => {
   const n = size();
-  const fix = emptyFix();
-  if (fix.patch) {
-    const { limit, ...patch } = fix.patch;
-    Object.assign(state.random, patch);
+  const { from, to, limit, inversions, ...rest } = notice().patch;
+  if (from !== undefined) state.frets = { from, to };
+  if (state.exercise === 'D') {
+    // No D a abertura vem por número de notas e o resto são parâmetros do sorteio.
     Object.assign(state.limit, limit);
-  } else if (fix.limit) state.limit[n] = fix.limit;
-  else state.inversions[n] = Array.from({ length: n }, (_, i) => i);
+    Object.assign(state.random, rest, inversions && { inversions });
+  } else {
+    if (limit) state.limit[n] = limit;
+    if (inversions) state.inversions[n] = inversions;
+  }
   fillChordControls();
   rebuild();
 });
@@ -606,7 +627,7 @@ document.addEventListener('keydown', (e) => {
     if (e.target.id === 'board-scroll') return; // as setas deslizam a escala
     e.preventDefault();
     move(e.key === 'ArrowLeft' ? -1 : 1);
-  } else if (e.key === ' ' && state.practice === 'adivinhar') {
+  } else if (e.key === ' ') {
     // Com foco por teclado num controlo, o espaço continua a ativá-lo.
     if (e.target.matches('button:focus-visible, input:focus-visible')) return;
     e.preventDefault();
@@ -649,6 +670,7 @@ $('cmode').value = state.cmode;
 fillRoots();
 fillChordControls();
 buildRandom();
+$('from').innerHTML = $('to').innerHTML = Array.from({ length: MAX_FRET + 1 }, (_, f) => `<option value="${f}">${f}</option>`).join('');
 rebuild();
 // Recarregar abre sempre na escolha.
 if (history.state?.play) history.back();

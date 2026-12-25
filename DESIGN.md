@@ -32,15 +32,16 @@ Helvetica ou Arial do sistema.
 
 Uma coluna em todos os ecrãs.
 
-**Escolher:** os quatro exercícios em separadores, os parâmetros do escolhido, Ver ou Adivinhar, "Definições" recolhidas (afinação, nomes, texto nas marcas) e "Começar" fixo em baixo.
+**Escolher:** os quatro exercícios em separadores, os parâmetros do escolhido, "Do trasto" e "Ao trasto" (partilhados pelos quatro), "Definições" recolhidas (afinação, nomes, texto nas marcas) e "Começar" fixo em baixo. Quando falta algum desenho, um só aviso diz porquê e tem o botão que resolve.
 
 **A praticar:** acorde e inversão, braço, uma barra com Terminar, Ouvir, Anterior e Seguinte (ou Mostrar).
 
 ## Regras
 
 - O braço é um diagrama sobre branco; só os trastos marcados têm número.
-- Telemóvel deitado: o máximo de trastos (o braço inteiro a partir de ~800 px de largura, senão desliza). Em pé: marcas maiores, cerca de 7 trastos.
-- As cordas só se escrevem em Adivinhar, enquanto o desenho está escondido.
+- Com a zona até ao trasto 12 o braço acaba no 12; acima disso vai até ao 22.
+- Telemóvel deitado: o máximo de trastos (até ao 12 cabe inteiro a partir de ~500 px de largura; até ao 22, a partir de ~800 px; senão desliza). Em pé: marcas maiores, cerca de 7 trastos.
+- As cordas só se escrevem enquanto o desenho está escondido.
 - "A seguir" diz apenas o que muda.
 - Alvos de toque com pelo menos 44 px; foco visível.
 - Sem rede: ícones no repositório e na cache do `sw.js`.

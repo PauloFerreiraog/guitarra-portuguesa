@@ -71,18 +71,19 @@
         </div>
         <div class="chips"></div>
       </section>
-      <section aria-label="Zona da escala">
-        <h2>Zona da escala</h2>
-        <div class="pair">
-          <label>Do trasto<select id="from"></select></label>
-          <label>Ao trasto<select id="to"></select></label>
-        </div>
+      <section aria-label="Abertura">
+        <h2>Abertura</h2>
         <div class="pair">
           <label id="limit3-field">Abertura nas tríades<select id="limit3"></select></label>
           <label id="limit4-field">Abertura nas tétrades<select id="limit4"></select></label>
         </div>
       </section>
     </div>
+        </div>
+
+        <div class="pair">
+          <label>Do trasto<select id="from"></select></label>
+          <label>Ao trasto<select id="to"></select></label>
         </div>
 
         <div id="options" class="fields">
@@ -111,11 +112,6 @@
           </label>
         </div>
 
-        <div id="practice" class="segmented" role="group" aria-label="Prática">
-          <button type="button" data-value="ver">Ver</button>
-          <button type="button" data-value="adivinhar">Adivinhar</button>
-        </div>
-
         <details>
           <summary>Definições</summary>
           <div class="fields">
@@ -141,11 +137,10 @@
     </div>
 
     <footer class="start-bar">
-      <div id="empty" class="notice" role="status" hidden>
-        <p id="empty-text"></p>
-        <button type="button" id="empty-fix" class="primary"></button>
+      <div id="notice" class="notice" role="status" hidden>
+        <p id="notice-text"></p>
+        <button type="button" id="notice-fix"></button>
       </div>
-      <p id="missing" class="notice" hidden></p>
       <button type="button" id="start" class="primary">Começar</button>
     </footer>
   </div>
