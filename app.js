@@ -372,7 +372,6 @@ const scrollers = () => [document.querySelector('.choose-body'), $('settings')];
 // Sempre uma sessão nova, desde o primeiro acorde. Uma escolha vazia não começa.
 function enter() {
   if (!$('play').hidden || !steps.length) return;
-  $('install-help').close(); // o avançar do browser pode chegar com as instruções abertas
   chooseScroll = scrollers().map((el) => el.scrollTop);
   $('choose').hidden = true;
   $('play').hidden = false;
@@ -549,40 +548,32 @@ function listen() {
 
 // ---------- Instalar ----------
 
-// Chrome, Edge e Samsung avisam com beforeinstallprompt. No iPhone e no iPad não há aviso:
-// o botão explica o caminho, só nos browsers que o têm (nos outros não fazia nada).
-const ua = navigator.userAgent;
-// O iPad apresenta-se como um Mac com ecrã tátil.
-const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-// Safari, ou Chrome, Edge e Firefox a partir do iOS 16.4; as janelas dentro de outras apps não.
-const [, major = 99, minor = 0] = ua.match(/ OS (\d+)_(\d+)/) ?? [];
-const iosCanAdd = ios && (/Version\/.+Safari\//.test(ua)
-  || (/CriOS|EdgiOS|FxiOS/.test(ua) && (major > 16 || (major == 16 && minor >= 4))));
+// Não há nada desenhado no site: abre-se a janela nativa do browser. O Chrome exige um toque,
+// por isso o convite fica guardado até ao primeiro toque num botão da escolha ou em "Terminar".
+// Uma só vez por abertura da página e nunca durante a prática.
 let installEvent = null;
-let installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-
-function offerInstall() {
-  $('install').hidden = installed || !(installEvent || iosCanAdd);
-}
+let installDone = matchMedia('(display-mode: standalone)').matches; // já pedida ou já instalada
 
 addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault(); // o convite passa a ser o nosso botão
-  installEvent = e;
-  offerInstall();
+  e.preventDefault();
+  if (!installDone) installEvent = e;
 });
 addEventListener('appinstalled', () => {
-  installed = true;
+  installDone = true;
   installEvent = null;
-  offerInstall();
 });
-$('install').addEventListener('click', () => {
-  if (!installEvent) return $('install-help').showModal();
-  // O evento só serve uma vez: aceite ou recusado, o botão sai até chegar outro.
-  installEvent.prompt();
+// No documento: corre depois da ação do próprio botão.
+document.addEventListener('click', async (e) => {
+  if (!installEvent || !e.target.closest('#choose button, #exit')) return;
+  const event = installEvent;
   installEvent = null;
-  offerInstall();
+  installDone = true;
+  try {
+    await event.prompt();
+  } catch {
+    // Sem janela, a app segue como estava.
+  }
 });
-offerInstall();
 
 // ---------- Eventos ----------
 

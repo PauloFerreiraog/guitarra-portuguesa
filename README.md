@@ -2,7 +2,9 @@
 
 App web (PWA) para treinar tríades e tétrades na guitarra portuguesa, nas afinações de Lisboa e de Coimbra: vê o nome, toca o desenho e carrega em "Mostrar" para confirmar. Funciona sem internet depois da primeira visita.
 
-- Instalar no telemóvel: botão "Instalar" no ecrã de escolha (no iPhone e no iPad mostra os passos).
+- Instalar no Android (e no computador com Chrome ou Edge): a janela do próprio browser abre no primeiro toque num botão do ecrã de escolha, ou em "Terminar". No site não há botão de instalar.
+- No iPhone e no iPad é por Partilhar, Adicionar ao ecrã principal.
+- As capturas `screenshot-*.png` são da app e só servem a janela de instalação (não vão para a cache).
 - O `id` do manifest é relativo à origem: se a pasta publicada mudar de nome, não o mudar (é a identidade da app instalada).
 - HTML, CSS e JavaScript simples, sem dependências nem build.
 - Testes: `node --test`

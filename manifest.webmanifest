@@ -2,6 +2,7 @@
   "name": "Guitarra Portuguesa: tríades e tétrades",
   "short_name": "Tríades",
   "lang": "pt-PT",
+  "description": "Treino de tríades e tétrades na guitarra portuguesa, afinações de Lisboa e de Coimbra: vê o nome do acorde, toca o desenho e confirma na escala. Funciona sem internet.",
   "id": "guitarra-portuguesa/",
   "start_url": "./",
   "scope": "./",
@@ -12,5 +13,10 @@
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "screenshot-escolha.png", "sizes": "750x1624", "type": "image/png", "form_factor": "narrow", "label": "Escolher o que treinar" },
+    { "src": "screenshot-pratica.png", "sizes": "750x1624", "type": "image/png", "form_factor": "narrow", "label": "A praticar, com o desenho do acorde na escala" },
+    { "src": "screenshot-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "A praticar no computador" }
   ]
 }
