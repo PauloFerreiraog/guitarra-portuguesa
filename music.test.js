@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CHORDS, ROOTS, TUNINGS, MAX_FRET, groups, chordSize, spell, noteName, span,
-  voicings, pingPong, sequenceA, sequenceB, sequenceC,
+  voicings, pingPong, sequenceA, sequenceB, sequenceC, randomPool, randomStep, randomFix,
 } from './music.js';
 
 const C = 0;
@@ -139,4 +139,106 @@ test('sequências: ida e volta, zona fixa e inversão fixa', () => {
   assert.ok(fixed.every((s) => s.v.inv === 1));
   assert.ok(sequenceC({ ...base, direction: 5, inversions: [] }).every((s) => s.v === null));
   assert.equal(sequenceA({ ...base, inversions: [] }).length, 0);
+});
+
+// Gerador com semente (mulberry32), para os sorteios se repetirem.
+const seeded = (seed) => () => {
+  let t = (seed += 0x6d2b79f5);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const draw = (pool, n, random = seeded(1)) => {
+  const list = [];
+  for (let i = 0; i < n; i++) list.push(randomStep(pool, list.at(-1), random));
+  return list;
+};
+const id = (s) => `${s.root}|${s.type}|${s.v.group}|${s.v.frets}`;
+const params = {
+  roots: [C, F, G], types: ['maj', 'm7'], groups: ['321', '432', '4321'], inversions: [0, 2],
+  tuning: 'lisboa', limit: { 3: 4, 4: 6 }, from: 3, to: 15,
+};
+
+test('D: respeita todos os parâmetros, não repete e chega a todos os desenhos', () => {
+  const pool = randomPool(params);
+  const possible = pool.flatMap((c) => c.shapes.map((v) => id({ ...c, v })));
+  const seen = draw(pool, 5000);
+  seen.forEach((s, i) => {
+    assert.ok(params.roots.includes(s.root) && params.types.includes(s.type));
+    assert.ok(params.groups.includes(s.v.group.join('')));
+    assert.equal(s.v.group.length, chordSize(s.type));
+    assert.ok(params.inversions.includes(s.v.inv));
+    assert.ok(s.v.frets.every((f) => f >= 3 && f <= 15));
+    assert.ok(span(s.v.frets) <= params.limit[s.v.group.length]);
+    if (i) assert.ok(s.root !== seen[i - 1].root || s.type !== seen[i - 1].type);
+  });
+  assert.deepEqual(new Set(seen.map(id)), new Set(possible));
+});
+
+test('D: o limite é o do tamanho do acorde e a zona inclui os extremos', () => {
+  const spans = (limit) => randomPool({ ...params, from: 0, to: 22, limit })
+    .flatMap((c) => c.shapes.map((v) => [v.group.length, span(v.frets)]));
+  const list = spans({ 3: 3, 4: 7 });
+  assert.ok(list.every(([n, s]) => s <= (n === 3 ? 3 : 7)));
+  assert.ok(list.some(([n, s]) => n === 4 && s > 3)); // as tétrades usam o seu próprio limite
+  const [only] = randomPool({ ...params, roots: [C], types: ['maj'], groups: ['321'], inversions: [2], from: 3, to: 5 });
+  assert.deepEqual(frets(only.shapes), ['3-3-5']);
+});
+
+test('D: cada acorde sai com a mesma frequência, tenha muitos ou poucos desenhos', () => {
+  const shape = voicings(base);
+  const pool = [{ root: 0, type: 'maj', shapes: shape.slice(0, 1) }, { root: 5, type: 'maj', shapes: voicings({ ...base, root: 5 }) },
+    { root: 7, type: 'maj', shapes: voicings({ ...base, root: 7 }) }];
+  const counts = {};
+  for (const s of draw(pool, 6000)) counts[s.root] = (counts[s.root] ?? 0) + 1;
+  for (const n of Object.values(counts)) assert.ok(Math.abs(n - 2000) < 150, String(n));
+});
+
+test('D: um só acorde nunca repete o desenho; 1 e 0 desenhos', () => {
+  const one = randomPool({ ...params, roots: [C], types: ['maj'], from: 0, to: 22, inversions: [0, 1, 2] });
+  const seen = draw(one, 300);
+  seen.forEach((s, i) => i && assert.notEqual(id(s), id(seen[i - 1])));
+  const single = randomPool({ ...params, roots: [C], types: ['maj'], groups: ['321'], inversions: [2], from: 3, to: 5 });
+  assert.equal(new Set(draw(single, 5).map(id)).size, 1);
+  assert.deepEqual(randomPool({ ...params, roots: [] }), []);
+  assert.equal(randomStep([], null, seeded(1)), null);
+});
+
+test('D: acordes enarmónicos não repetem o mesmo desenho seguido', () => {
+  const pool = randomPool({ ...params, roots: [C, 4, 8], types: ['aug'], from: 0, to: 22, inversions: [0, 1, 2] });
+  const seen = draw(pool, 2000);
+  seen.forEach((s, i) => i && assert.notEqual(`${s.v.group}|${s.v.frets}`, `${seen[i - 1].v.group}|${seen[i - 1].v.frets}`));
+});
+
+test('D: a correção de 0 desenhos resolve a causa', () => {
+  const ok = { ...params, from: 0, to: 22 };
+  const check = (change, cause) => {
+    const broken = { ...ok, ...change };
+    assert.equal(randomPool(broken).length, 0, cause);
+    const fix = randomFix(broken);
+    assert.equal(fix.cause, cause);
+    assert.ok(randomPool({ ...broken, ...fix.patch }).length > 0, cause);
+  };
+  check({ roots: [] }, 'roots');
+  check({ types: [] }, 'types');
+  check({ groups: [] }, 'groups');
+  check({ types: ['maj7'], groups: ['321'] }, 'groups');
+  check({ inversions: [] }, 'inversions');
+  check({ types: ['maj'], inversions: [3] }, 'inversions');
+  check({ from: 10, to: 10 }, 'zone');
+  check({ types: ['maj7'], limit: { 3: 4, 4: 2 }, roots: [1], groups: ['4321'] }, 'limit');
+});
+
+test('D: qualquer escolha de um só acorde, grupo e inversão tem correção que resulta', () => {
+  for (const type of Object.keys(CHORDS)) {
+    for (const group of groups(chordSize(type))) {
+      for (let inv = 0; inv < chordSize(type); inv++) {
+        for (const [from, to] of [[0, 22], [7, 7]]) {
+          const p = { ...params, roots: [C], types: [type], groups: [group.join('')], inversions: [inv], from, to, limit: { 3: 3, 4: 3 } };
+          if (randomPool(p).length) continue;
+          assert.ok(randomPool({ ...p, ...randomFix(p).patch }).length, `${type} ${group} ${inv} ${from}`);
+        }
+      }
+    }
+  }
 });

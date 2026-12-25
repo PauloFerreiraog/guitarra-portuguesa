@@ -51,7 +51,7 @@ button:disabled { opacity: .45; cursor: default; }
 select { width: 100%; padding: 6px 8px; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-.primary, .segmented [aria-pressed="true"], #metronome[aria-pressed="true"] {
+.primary, .segmented [aria-pressed="true"], .chips [aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--ink);
@@ -64,7 +64,8 @@ select { width: 100%; padding: 6px 8px; }
 .segmented button:last-child { border-radius: 0 10px 10px 0; }
 .segmented button + button { border-left: 0; }
 #exercises { max-width: 560px; }
-#exercises button { padding-inline: 4px; font-size: .92rem; }
+#exercises button { padding-inline: 2px; font-size: .85rem; line-height: 1.2; }
+#exercises b { display: block; font-size: 1rem; }
 
 label { display: flex; flex-direction: column; gap: 2px; font-size: .8rem; color: var(--muted); min-width: 0; }
 label select { font-size: 1rem; }
@@ -73,15 +74,10 @@ label select { font-size: 1rem; }
 .zone { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
 .card { background: var(--panel); border-radius: 14px; padding: 10px 14px; border-left: 5px solid var(--accent); }
-.chord-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.chord-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; }
 #counter { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 #detail { font-size: 1.1rem; }
 #next { color: var(--muted); min-height: 1.4em; }
-.beats { display: flex; align-items: center; gap: 12px; min-height: 22px; margin-top: 4px; }
-#beats { display: flex; gap: 8px; }
-#beats i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); }
-#beats i.on { background: var(--accent); border-color: var(--accent); }
-
 .notice { border: 2px dashed var(--accent); border-radius: 12px; padding: 10px 12px; }
 .notice button { margin-top: 8px; }
 
@@ -110,16 +106,18 @@ label select { font-size: 1rem; }
 .legend ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .legend li { padding: 2px 10px; border-radius: 999px; color: var(--ink); font-weight: 700; font-size: .85rem; }
 
-.metro { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: flex-end; }
-.bpm { display: flex; align-items: flex-end; gap: 8px; flex: 1 1 260px; max-width: 420px; }
-.bpm label { flex: 1; }
-.bpm button { font-size: 1.4rem; line-height: 1; }
-input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); }
-#bpm-value { font-size: 1.1rem; font-weight: 700; color: var(--text); }
-.inline { flex: 0 1 180px; }
-
 details { border-top: 1px solid var(--line); }
 summary { border: 0; background: none; padding: 10px 4px; cursor: pointer; }
+#summary { color: var(--muted); }
+.params { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; gap: 14px 24px; padding-block: 6px 10px; }
+.params section { min-width: 0; }
+h3 { margin: 0 auto 0 0; font-size: .95rem; }
+.param-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+#p-roots .chips { grid-template-columns: repeat(6, 1fr); }
+.chips button { padding-inline: 2px; font-size: .95rem; }
+.pair { display: flex; gap: 8px; margin-top: 8px; }
+.pair label { flex: 1; }
 .options-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; padding-block: 6px 4px; }
 fieldset { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; border: 1px solid var(--line); border-radius: 10px; margin: 0; }
 legend { font-size: .8rem; color: var(--muted); }
@@ -136,12 +134,8 @@ legend { font-size: .8rem; color: var(--muted); }
 .bar .row { display: flex; gap: 8px; max-width: 640px; }
 .bar .row + .row { margin-top: 8px; }
 .bar .row > button { flex: 1; padding-inline: 6px; }
-.bar .row:first-child { flex-wrap: wrap; }
-.bar .row:first-child > button { flex: 1 0 auto; padding-inline: 8px; }
-#practice { flex: 100 1 152px; }
-#practice button { padding-inline: 4px; }
-.bar .row:first-child { font-size: .95rem; }
-#metronome { white-space: nowrap; }
+#practice { flex: 2; }
+.bar .row:first-child > #listen { flex: 1; }
 .nav button { min-height: 56px; font-size: 1.05rem; font-weight: 700; }
 
 /* Telemóvel deitado: a barra deixa de ficar fixa para não tapar a escala. */

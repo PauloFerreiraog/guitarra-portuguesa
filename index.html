@@ -19,11 +19,12 @@
       <button type="button" data-value="A"><b>A</b> Pela escala</button>
       <button type="button" data-value="B"><b>B</b> Pelas cordas</button>
       <button type="button" data-value="C"><b>C</b> Ciclo</button>
+      <button type="button" data-value="D"><b>D</b> Aleatório</button>
     </nav>
   </header>
 
   <main>
-    <div class="quick">
+    <div id="quick" class="quick">
       <label><span id="root-label">Tom</span><select id="root"></select></label>
       <label>Acorde<select id="type"></select></label>
       <label id="group-field">Cordas<select id="group"></select></label>
@@ -34,6 +35,56 @@
       </div>
     </div>
 
+    <details id="random" hidden>
+      <summary>Parâmetros: <span id="summary"></span></summary>
+      <div class="params">
+        <section id="p-roots" aria-label="Tons">
+          <div class="param-head">
+            <h3>Tons</h3>
+            <button type="button" data-all="sim">Todos</button>
+            <button type="button" data-all="nao">Nenhum</button>
+          </div>
+          <div class="chips"></div>
+        </section>
+        <section id="p-types" aria-label="Tipos de acorde">
+          <div class="param-head">
+            <h3>Tipos de acorde</h3>
+            <button type="button" data-all="sim">Todos</button>
+            <button type="button" data-all="nao">Nenhum</button>
+          </div>
+          <div class="chips"></div>
+        </section>
+        <section id="p-groups" aria-label="Grupos de cordas">
+          <div class="param-head">
+            <h3>Grupos de cordas</h3>
+            <button type="button" data-all="sim">Todos</button>
+            <button type="button" data-all="nao">Nenhum</button>
+          </div>
+          <p id="no-groups" hidden>Escolhe primeiro um tipo de acorde.</p>
+          <div class="chips"></div>
+        </section>
+        <section id="p-inversions" aria-label="Inversões">
+          <div class="param-head">
+            <h3>Inversões</h3>
+            <button type="button" data-all="sim">Todos</button>
+            <button type="button" data-all="nao">Nenhum</button>
+          </div>
+          <div class="chips"></div>
+        </section>
+        <section aria-label="Zona da escala">
+          <h3>Zona da escala</h3>
+          <div class="pair">
+            <label>Do trasto<select id="from"></select></label>
+            <label>Ao trasto<select id="to"></select></label>
+          </div>
+          <div class="pair">
+          <label id="limit3-field">Abertura nas tríades<select id="limit3"></select></label>
+          <label id="limit4-field">Abertura nas tétrades<select id="limit4"></select></label>
+          </div>
+        </section>
+      </div>
+    </details>
+
     <section class="card" aria-label="Acorde atual">
       <div class="chord-line">
         <h2 id="chord" aria-live="polite"></h2>
@@ -41,10 +92,6 @@
       </div>
       <p id="detail"></p>
       <p id="next"></p>
-      <div class="beats">
-        <span id="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <span id="beat-text"></span>
-      </div>
     </section>
 
     <div id="empty" class="notice" hidden>
@@ -62,23 +109,6 @@
       <button type="button" id="dots"></button>
     </div>
 
-    <section class="metro" aria-label="Definições do metrónomo">
-      <div class="bpm">
-        <button type="button" id="bpm-down" aria-label="Menos 5 BPM">−</button>
-        <label><span><output id="bpm-value">80</output> BPM</span>
-          <input type="range" id="bpm" min="40" max="200" value="80">
-        </label>
-        <button type="button" id="bpm-up" aria-label="Mais 5 BPM">+</button>
-      </div>
-      <label class="inline">Muda a cada
-        <select id="bars">
-          <option value="1">1 compasso</option>
-          <option value="2" selected>2 compassos</option>
-          <option value="4">4 compassos</option>
-        </select>
-      </label>
-    </section>
-
     <details id="options">
       <summary>Opções</summary>
       <div class="options-grid">
@@ -88,7 +118,7 @@
             <option value="coimbra">Coimbra</option>
           </select>
         </label>
-        <label>Abertura máxima
+        <label id="limit-field">Abertura máxima
           <select id="limit">
             <option value="3">3 trastos</option>
             <option value="4">4 trastos</option>
@@ -128,7 +158,6 @@
         <button type="button" data-value="adivinhar">Adivinhar</button>
       </div>
       <button type="button" id="listen">Ouvir</button>
-      <button type="button" id="metronome" aria-pressed="false">Metrónomo ▶</button>
     </div>
     <div class="row nav">
       <button type="button" id="prev">◀ Anterior</button>

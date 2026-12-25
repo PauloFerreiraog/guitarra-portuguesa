@@ -1,6 +1,6 @@
 import {
   CHORDS, ROOTS, TUNINGS, MAX_FRET, INTERVAL_NAMES, groups, chordSize, defaultLimit,
-  spell, noteName, rootName, sequenceA, sequenceB, sequenceC,
+  spell, noteName, rootName, sequenceA, sequenceB, sequenceC, randomPool, randomStep, randomFix,
 } from './music.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,7 +13,16 @@ const state = {
   limit: { 3: defaultLimit('maj'), 4: defaultLimit('maj7') },
   inversions: { 3: [0, 1, 2], 4: [0, 1, 2, 3] },
   zone: 0, direction: 5, cmode: 'proxima', cinv: 0,
-  names: 'solfejo', dots: 'nota', bpm: 80, bars: 2,
+  names: 'solfejo', dots: 'nota',
+  // Parâmetros do exercício D.
+  random: {
+    roots: ROOTS.map((_, i) => i),
+    types: ['maj', 'min'],
+    groups: [...groups(3), ...groups(4)].map((g) => g.join('')),
+    inversions: [0, 1, 2, 3],
+    from: 0,
+    to: MAX_FRET,
+  },
 };
 
 let steps = [];
@@ -23,7 +32,7 @@ let zones = 0;
 let missing = [];
 let scrolledTo = '';
 let scrollFallback = 0;
-let metro = null;
+let pool = []; // D: acordes possíveis
 
 const size = () => chordSize(state.type);
 const current = () => steps[index] ?? null;
@@ -35,7 +44,6 @@ const stringsText = (group) => `cordas ${group.join('\u2011')}`;
 // ---------- Sequência ----------
 
 function rebuild() {
-  if (metro) metro.fresh = true; // uma sequência nova começa com a duração completa
   const n = size();
   const options = {
     root: state.root,
@@ -50,7 +58,11 @@ function rebuild() {
     inversion: Math.min(state.cinv, n - 1),
   };
   missing = [];
-  if (state.exercise === 'A') steps = sequenceA(options);
+  if (state.exercise === 'D') {
+    pool = randomPool(randomParams());
+    const first = randomStep(pool, null, Math.random);
+    steps = first ? [first] : []; // goTo sorteia o resto
+  } else if (state.exercise === 'A') steps = sequenceA(options);
   else if (state.exercise === 'B') {
     const result = sequenceB(options);
     steps = result.steps;
@@ -64,14 +76,22 @@ function rebuild() {
   goTo(0);
 }
 
+const randomParams = () => ({ ...state.random, tuning: state.tuning, limit: state.limit });
+const total = () => pool.reduce((sum, c) => sum + c.shapes.length, 0);
+
 function goTo(i) {
-  index = steps.length ? (i + steps.length) % steps.length : 0;
+  if (state.exercise === 'D') {
+    // O historial não dá a volta nem acaba; o passo seguinte é sorteado já, para o "A seguir".
+    index = total() > 1 ? Math.max(0, i) : 0;
+    while (steps.length && steps.length < index + 2) steps.push(randomStep(pool, steps.at(-1), Math.random));
+  } else {
+    index = steps.length ? (i + steps.length) % steps.length : 0;
+  }
   revealed = false;
   render();
 }
 
 function move(delta) {
-  if (metro) metro.fresh = true; // o acorde escolhido à mão dura o tempo completo
   goTo(index + delta);
 }
 
@@ -92,7 +112,7 @@ const fretX = (f) => (f === 0 ? NUT - 24 : NUT + (f - 0.5) * FRET);
 const MARKED = [3, 5, 7, 9, 12, 15, 17, 19, 21];
 
 function board(step) {
-  const group = step?.v?.group ?? (state.exercise === 'B' ? [] : groups(size())[state.group[size()]]);
+  const group = step?.v?.group ?? ('BD'.includes(state.exercise) ? [] : groups(size())[state.group[size()]]);
   let svg = `<rect x="${NUT}" y="10" width="${MAX_FRET * FRET}" height="216" fill="#43261b"/>`;
   for (const f of MARKED) {
     const ys = f === 12 ? [82, 154] : [118];
@@ -152,7 +172,26 @@ function scrollToShape(step) {
   scrollFallback = setTimeout(() => scroller.scrollTo({ left, behavior: 'auto' }), 700);
 }
 
+const FIXES = {
+  roots: ['Nenhum tom está escolhido.', 'Escolher todos os tons'],
+  types: ['Nenhum tipo de acorde está escolhido.', 'Escolher maior e menor'],
+  groups: ['Nenhum grupo de cordas escolhido serve estes acordes.', 'Escolher todos os grupos'],
+  inversions: ['As inversões escolhidas não dão nenhum desenho.', 'Ativar todas as inversões'],
+  zone: ['Nenhum desenho cabe nesta zona da escala.', 'Usar toda a escala (0 a 22)'],
+  limit: ['Nenhum desenho cabe nesta abertura com estas escolhas.', 'Aumentar a abertura'],
+};
+
 function emptyFix() {
+  if (state.exercise === 'D') {
+    const { cause, patch } = randomFix(randomParams());
+    let [reason, label] = FIXES[cause];
+    if (cause === 'limit') {
+      const values = [...new Set(state.random.types.map(chordSize))]
+        .map((size) => `${patch.limit[size]} nas ${size === 3 ? 'tríades' : 'tétrades'}`);
+      label = `Abertura: ${values.join(' e ')}${'from' in patch ? ', em toda a escala' : ''}`;
+    }
+    return { reason, label, patch };
+  }
   const n = size();
   const fixed = state.exercise === 'C' && state.cmode === 'fixa';
   if (!fixed && !state.inversions[n].length) return { label: 'Ativar todas as inversões', reason: 'Nenhuma inversão está escolhida.' };
@@ -164,11 +203,15 @@ function emptyFix() {
 function render() {
   const step = current();
   const n = size();
-  const next = steps.length ? steps[(index + 1) % steps.length] : null;
+  const random = state.exercise === 'D';
+  const count = random ? total() : steps.length;
+  const next = count > (random ? 1 : 0) ? steps[(index + 1) % steps.length] : null;
   const shown = step ?? { root: state.root, type: state.type, v: null };
 
-  $('chord').textContent = chordName(shown);
-  $('counter').textContent = steps.length ? `${index + 1} / ${steps.length}` : '';
+  $('chord').textContent = random && !step ? 'Sem acorde' : chordName(shown);
+  $('counter').textContent = !count ? ''
+    : random ? `Acorde ${index + 1} · ${count} ${count === 1 ? 'desenho' : 'desenhos'}`
+      : `${index + 1} / ${count}`;
   $('detail').textContent = step?.v ? `${INVERSIONS[step.v.inv]} · ${stringsText(step.v.group)}` : 'Sem desenho';
   $('next').textContent = next?.v
     ? `A seguir: ${chordName(next)} · ${INVERSIONS[next.v.inv]} · ${stringsText(next.v.group)}`
@@ -191,7 +234,7 @@ function render() {
     : 'Desenho escondido');
 
   const intervals = CHORDS[shown.type].intervals;
-  $('legend').innerHTML = intervals
+  $('legend').innerHTML = (random && !step ? [] : intervals)
     .map((interval, i) => `<li class="degree-${i}">${DEGREES[i]} (${INTERVAL_NAMES[interval]})</li>`)
     .join('');
   $('dots').textContent = state.dots === 'nota' ? 'Bolinhas: notas' : 'Bolinhas: intervalos';
@@ -202,6 +245,10 @@ function render() {
     }
   }
   $('root-label').textContent = state.exercise === 'C' ? 'Tom inicial' : 'Tom';
+  $('quick').hidden = random;
+  $('random').hidden = !random;
+  $('limit-field').hidden = random; // no D está nos parâmetros, um por tipo
+  if (random) renderRandom();
   $('group-field').hidden = state.exercise === 'B';
   $('zone-field').hidden = state.exercise !== 'B';
   $('zone-label').textContent = zones ? `Zona ${state.zone + 1} de ${zones}` : 'Sem zonas';
@@ -210,12 +257,13 @@ function render() {
   for (const el of document.querySelectorAll('[data-only="C"]')) el.hidden = state.exercise !== 'C';
   const fixed = state.exercise === 'C' && state.cmode === 'fixa';
   $('cinv-field').hidden = !fixed;
-  $('inversions').hidden = fixed;
+  $('inversions').hidden = fixed || random;
 
   $('reveal').hidden = state.practice !== 'adivinhar';
   $('reveal').disabled = revealed || empty;
   $('listen').disabled = empty;
-  $('prev').disabled = $('forward').disabled = steps.length < 2;
+  $('prev').disabled = random ? index === 0 : count < 2;
+  $('forward').disabled = count < 2;
 
   scrollToShape(step);
 }
@@ -233,6 +281,95 @@ function fillChordControls() {
   $('inversions').innerHTML = '<legend>Inversões que entram</legend>' + INVERSIONS.slice(0, n)
     .map((label, i) => `<label class="check"><input type="checkbox" value="${i}"${state.inversions[n].includes(i) ? ' checked' : ''}>${label}</label>`)
     .join('');
+}
+
+// ---------- Parâmetros do D ----------
+
+// Que botões existem em cada parâmetro; só aparecem os que servem os tipos escolhidos.
+const PARAMS = {
+  roots: ROOTS.map((_, i) => i),
+  types: Object.keys(CHORDS),
+  groups: [...groups(3), ...groups(4)].map((g) => g.join('')),
+  inversions: [0, 1, 2, 3],
+};
+const chosenSizes = () => [...new Set(state.random.types.map(chordSize))].sort();
+
+function visibleValues(key) {
+  const sizes = chosenSizes();
+  if (key === 'groups') return PARAMS.groups.filter((g) => sizes.includes(g.length));
+  if (key === 'inversions') return PARAMS.inversions.filter((i) => !sizes.length || i < Math.max(...sizes));
+  return PARAMS[key];
+}
+
+function paramLabel(key, value) {
+  if (key === 'roots') return rootName(value, state.names);
+  if (key === 'types') return CHORDS[value].label;
+  if (key === 'groups') return value.split('').join('\u2011');
+  return INVERSIONS[value];
+}
+
+function summary() {
+  const { roots, types, from, to } = state.random;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const names = types.map((t) => CHORDS[t].label.replace(/^[MD]/, (c) => c.toLowerCase()));
+  const picked = (key) => visibleValues(key).filter((v) => state.random[key].includes(v)).length;
+  const parts = [
+    roots.length === 1 ? rootName(roots[0], state.names) : plural(roots.length, 'tom', 'tons'),
+    types.length && types.length <= 2 ? names.join(' e ') : plural(types.length, 'tipo', 'tipos'),
+  ];
+  if (types.length) parts.push(plural(picked('groups'), 'grupo', 'grupos'));
+  if (picked('inversions') < visibleValues('inversions').length) parts.push(plural(picked('inversions'), 'inversão', 'inversões'));
+  if (from > 0 || to < MAX_FRET) parts.push(`trastos ${from}–${to}`);
+  return parts.join(', ');
+}
+
+function buildRandom() {
+  for (const key of Object.keys(PARAMS)) {
+    $(`p-${key}`).querySelector('.chips').innerHTML = PARAMS[key]
+      .map((value) => `<button type="button" data-value="${value}"></button>`).join('');
+  }
+  const frets = Array.from({ length: MAX_FRET + 1 }, (_, f) => `<option value="${f}">${f}</option>`).join('');
+  $('from').innerHTML = $('to').innerHTML = frets;
+  for (const n of [3, 4]) $(`limit${n}`).innerHTML = $('limit').innerHTML;
+}
+
+function renderRandom() {
+  for (const key of Object.keys(PARAMS)) {
+    const visible = visibleValues(key);
+    for (const button of $(`p-${key}`).querySelectorAll('.chips button')) {
+      const value = key === 'roots' || key === 'inversions' ? +button.dataset.value : button.dataset.value;
+      button.hidden = !visible.includes(value);
+      button.textContent = paramLabel(key, value);
+      button.setAttribute('aria-pressed', state.random[key].includes(value));
+    }
+  }
+  $('no-groups').hidden = state.random.types.length > 0;
+  $('from').value = state.random.from;
+  $('to').value = state.random.to;
+  for (const n of [3, 4]) {
+    $(`limit${n}`).value = state.limit[n];
+    $(`limit${n}-field`).hidden = !chosenSizes().includes(n);
+  }
+  $('summary').textContent = summary();
+}
+
+for (const key of Object.keys(PARAMS)) {
+  $(`p-${key}`).addEventListener('click', (e) => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    let chosen = state.random[key];
+    if (button.dataset.all) {
+      // "Todos" e "Nenhum" só mexem no que está à vista.
+      const visible = visibleValues(key);
+      chosen = chosen.filter((v) => !visible.includes(v));
+      if (button.dataset.all === 'sim') chosen = chosen.concat(visible);
+    } else {
+      const value = PARAMS[key].find((v) => String(v) === button.dataset.value);
+      chosen = chosen.includes(value) ? chosen.filter((v) => v !== value) : [...chosen, value];
+    }
+    state.random[key] = PARAMS[key].filter((v) => chosen.includes(v));
+    rebuild();
+  });
 }
 
 function fillRoots() {
@@ -290,112 +427,7 @@ function listen() {
   });
 }
 
-// ---------- Metrónomo ----------
-
-function click(when, accent) {
-  const oscillator = audioContext.createOscillator();
-  const gain = audioContext.createGain();
-  oscillator.frequency.value = accent ? 1760 : 1100;
-  gain.gain.setValueAtTime(accent ? 0.6 : 0.35, when);
-  gain.gain.exponentialRampToValueAtTime(0.001, when + 0.05);
-  oscillator.connect(gain).connect(metro.gain);
-  oscillator.start(when);
-  oscillator.stop(when + 0.06);
-}
-
-// Agenda os cliques no relógio do AudioContext; o temporizador só os vai pondo na fila.
-function schedule() {
-  const now = audioContext.currentTime;
-  const ahead = document.hidden ? 1.5 : 0.12;
-  if (metro.next < now) metro.next = now + 0.05;
-  while (metro.next < now + ahead) {
-    click(metro.next, metro.beat % 4 === 0);
-    metro.queue.push({ time: metro.next, beat: metro.beat });
-    metro.beat++;
-    metro.next += 60 / state.bpm;
-  }
-}
-
-// A parte visual segue o mesmo relógio.
-function frame() {
-  const now = audioContext.currentTime - (audioContext.outputLatency || 0);
-  while (metro.queue.length && metro.queue[0].time <= now) onBeat(metro.queue.shift().beat);
-  metro.frame = requestAnimationFrame(frame);
-}
-
-function showBeat(position, text) {
-  [...$('beats').children].forEach((dot, i) => dot.classList.toggle('on', i === position));
-  $('beat-text').textContent = text;
-}
-
-function onBeat(beat) {
-  const position = beat % 4;
-  if (beat < 4) return showBeat(position, `Contagem: ${position + 1}`);
-  showBeat(position, `Tempo ${position + 1}`);
-  if (position === 0) {
-    if (beat === 4 || metro.fresh) metro.barsLeft = state.bars;
-    else if (--metro.barsLeft <= 0) {
-      metro.barsLeft = state.bars;
-      goTo(index + 1);
-    }
-    metro.fresh = false;
-    metro.barsLeft = Math.min(metro.barsLeft, state.bars);
-  }
-  if (position === 3 && metro.barsLeft === 1 && !metro.fresh) reveal();
-}
-
-async function keepAwake(session) {
-  const lock = await navigator.wakeLock?.request('screen').catch(() => null);
-  if (!lock) return;
-  if (metro === session) session.lock = lock;
-  else lock.release();
-}
-
-function startMetronome() {
-  const context = audio();
-  const gain = context.createGain();
-  gain.connect(context.destination);
-  metro = { gain, next: context.currentTime + 0.1, beat: 0, queue: [], barsLeft: state.bars, fresh: false };
-  revealed = false;
-  render();
-  schedule();
-  metro.timer = setInterval(schedule, 25);
-  metro.frame = requestAnimationFrame(frame);
-  keepAwake(metro);
-}
-
-function stopMetronome() {
-  clearInterval(metro.timer);
-  cancelAnimationFrame(metro.frame);
-  metro.gain.disconnect();
-  metro.lock?.release();
-  metro = null;
-  showBeat(-1, '');
-}
-
-function toggleMetronome() {
-  if (metro) stopMetronome();
-  else startMetronome();
-  $('metronome').setAttribute('aria-pressed', !!metro);
-  $('metronome').textContent = metro ? 'Metrónomo ■' : 'Metrónomo ▶';
-}
-
-document.addEventListener('visibilitychange', () => {
-  if (!metro) return;
-  if (!document.hidden) {
-    audio();
-    keepAwake(metro);
-  }
-  schedule();
-});
-
 // ---------- Eventos ----------
-
-function setBpm(value) {
-  state.bpm = Math.max(40, Math.min(200, value));
-  $('bpm').value = state.bpm;
-  $('bpm-value').textContent = state.bpm;
-}
 
 const onClick = (id, handler) => $(id).addEventListener('click', handler);
 const onChange = (id, handler) => $(id).addEventListener('change', (e) => handler(e.target.value, e.target));
@@ -422,6 +454,11 @@ option('type', (v) => { state.type = v; fillChordControls(); });
 option('group', (v) => { state.group[size()] = +v; });
 option('tuning', (v) => { state.tuning = v; });
 option('limit', (v) => { state.limit[size()] = +v; });
+// A zona nunca fica ao contrário: o outro extremo acompanha.
+option('from', (v) => { state.random.from = +v; state.random.to = Math.max(state.random.to, +v); });
+option('to', (v) => { state.random.to = +v; state.random.from = Math.min(state.random.from, +v); });
+option('limit3', (v) => { state.limit[3] = +v; fillChordControls(); });
+option('limit4', (v) => { state.limit[4] = +v; fillChordControls(); });
 option('direction', (v) => { state.direction = +v; });
 option('cmode', (v) => { state.cmode = v; });
 option('cinv', (v) => { state.cinv = +v; });
@@ -430,10 +467,6 @@ option('inversions', () => {
 });
 
 onChange('names', (value) => { state.names = value; fillRoots(); render(); });
-onChange('bars', (value) => { state.bars = +value; });
-$('bpm').addEventListener('input', (e) => setBpm(+e.target.value));
-onClick('bpm-down', () => setBpm(state.bpm - 5));
-onClick('bpm-up', () => setBpm(state.bpm + 5));
 onClick('dots', () => { state.dots = state.dots === 'nota' ? 'intervalo' : 'nota'; render(); });
 onClick('zone-down', () => { state.zone--; rebuild(); });
 onClick('zone-up', () => { state.zone++; rebuild(); });
@@ -441,11 +474,14 @@ onClick('prev', () => move(-1));
 onClick('forward', () => move(1));
 onClick('reveal', reveal);
 onClick('listen', listen);
-onClick('metronome', toggleMetronome);
 onClick('empty-fix', () => {
   const n = size();
   const fix = emptyFix();
-  if (fix.limit) state.limit[n] = fix.limit;
+  if (fix.patch) {
+    const { limit, ...patch } = fix.patch;
+    Object.assign(state.random, patch);
+    Object.assign(state.limit, limit);
+  } else if (fix.limit) state.limit[n] = fix.limit;
   else state.inversions[n] = Array.from({ length: n }, (_, i) => i);
   fillChordControls();
   rebuild();
@@ -483,10 +519,9 @@ $('tuning').value = state.tuning;
 $('names').value = state.names;
 $('direction').value = state.direction;
 $('cmode').value = state.cmode;
-$('bars').value = state.bars;
-setBpm(state.bpm);
 fillRoots();
 fillChordControls();
+buildRandom();
 rebuild();
 
 if ('serviceWorker' in navigator) {

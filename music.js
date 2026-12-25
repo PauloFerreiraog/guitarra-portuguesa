@@ -141,3 +141,78 @@ export function sequenceC(o) {
     return step(o, o.group, best, root);
   });
 }
+
+// D. Aleatório. Os acordes que a escolha permite, cada um com os seus desenhos.
+// groups: nomes como '321'; limit: abertura por número de notas ({ 3: 4, 4: 6 }).
+export function randomPool({ roots, types, groups: chosen, inversions, tuning, limit, from = 0, to = MAX_FRET }) {
+  const pool = [];
+  for (const root of roots) {
+    for (const type of types) {
+      const size = chordSize(type);
+      const shapes = groups(size)
+        .filter((group) => chosen.includes(group.join('')))
+        .flatMap((group) => voicings({ root, type, group, tuning, inversions, limit: limit[size] }))
+        .filter((v) => v.frets.every((f) => f >= from && f <= to));
+      if (shapes.length) pool.push({ root, type, shapes });
+    }
+  }
+  return pool;
+}
+
+const shapeKey = (v) => `${v.group}|${v.frets}`;
+
+/**
+ * Sorteia o passo seguinte: primeiro o acorde e só depois o grupo, a inversão e a posição,
+ * para os acordes com mais desenhos não saírem mais vezes.
+ * Não repete o desenho anterior nem, havendo outro, o acorde anterior. null se não houver nada.
+ */
+export function randomStep(pool, previous, random) {
+  const pick = (list) => list[Math.floor(random() * list.length)];
+  const last = previous && shapeKey(previous.v);
+  let chords = pool
+    .map((c) => ({ ...c, shapes: c.shapes.filter((v) => shapeKey(v) !== last) }))
+    .filter((c) => c.shapes.length);
+  if (!chords.length) chords = pool; // só há um desenho
+  if (!chords.length) return null;
+  const others = chords.filter((c) => c.root !== previous?.root || c.type !== previous?.type);
+  const { root, type, shapes } = pick(others.length ? others : chords);
+  let list = shapes;
+  for (const key of [(v) => v.group.join(''), (v) => v.inv]) {
+    const value = pick([...new Set(list.map(key))]);
+    list = list.filter((v) => key(v) === value);
+  }
+  const v = pick(list);
+  return { root, type, group: v.group, v };
+}
+
+/**
+ * Porque é que a escolha não dá nenhum desenho, e a alteração que resolve.
+ * Devolve { cause, patch }: patch são os parâmetros a substituir.
+ */
+export function randomFix(params) {
+  const sizes = [...new Set(params.types.map(chordSize))];
+  const allGroups = [...groups(3), ...groups(4)].map((g) => g.join(''));
+  if (!params.roots.length) return { cause: 'roots', patch: { roots: ROOTS.map((_, i) => i) } };
+  if (!sizes.length) return { cause: 'types', patch: { types: ['maj', 'min'] } };
+  if (!sizes.some((n) => groups(n).some((g) => params.groups.includes(g.join(''))))) {
+    return { cause: 'groups', patch: { groups: allGroups } };
+  }
+  if (!sizes.some((n) => params.inversions.some((i) => i < n))) {
+    return { cause: 'inversions', patch: { inversions: [0, 1, 2, 3] } };
+  }
+  const works = (patch) => randomPool({ ...params, ...patch }).length > 0;
+  const zone = { from: 0, to: MAX_FRET };
+  if (works(zone)) return { cause: 'zone', patch: zone };
+  // Abertura: o menor aumento que chega, primeiro sem mexer na zona.
+  for (const extra of [{}, zone]) {
+    for (let value = 4; value <= 7; value++) {
+      const limit = { ...params.limit };
+      for (const n of sizes) limit[n] = Math.max(limit[n], value);
+      if (works({ ...extra, limit })) return { cause: 'limit', patch: { ...extra, limit } };
+    }
+  }
+  // Nem com 7 trastos: faltam inversões ou grupos.
+  const wider = { ...zone, inversions: [0, 1, 2, 3], limit: { 3: 7, 4: 7 } };
+  if (works(wider)) return { cause: 'inversions', patch: wider };
+  return { cause: 'groups', patch: { ...wider, groups: allGroups } };
+}
