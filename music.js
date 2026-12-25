@@ -31,7 +31,10 @@ const SOLFEGE = ['Dó', 'Ré', 'Mi', 'Fá', 'Sol', 'Lá', 'Si'];
 const mod12 = (n) => ((n % 12) + 12) % 12;
 
 export const chordSize = (type) => CHORDS[type].intervals.length;
-export const defaultLimit = (type) => (chordSize(type) === 3 ? 4 : 6);
+// Abertura em trastos: a que se toca bem, a esticada (o máximo que se pode escolher) e a do ciclo.
+export const COMFORT_SPAN = 4;
+export const STRETCH_SPAN = 5;
+export const cycleLimit = (type) => (chordSize(type) === 3 ? COMFORT_SPAN : STRETCH_SPAN);
 
 // Grupos de cordas juntas, do mais grave para o mais agudo; cada grupo da corda grave para a aguda.
 export function groups(size) {
@@ -74,8 +77,20 @@ export function span(frets) {
   return fretted.length ? Math.max(...fretted) - Math.min(...fretted) + 1 : 0;
 }
 
+// A regra de "tocável", a mesma nos quatro modos: poucos trastos ocupados e, havendo cordas soltas,
+// a mão junto à pestana.
+export function playable(frets, limit = COMFORT_SPAN) {
+  return span(frets) <= limit && (!frets.includes(0) || Math.max(...frets) <= 5);
+}
+
+const permutations = (list) => (list.length < 2 ? [list]
+  : list.flatMap((first, i) => permutations(list.filter((_, j) => j !== i)).map((rest) => [first, ...rest])));
+// Ordens dos graus da corda grave para a aguda: tríades só fechadas, tétrades por qualquer ordem.
+const ORDERS = { 3: [[0, 1, 2], [1, 2, 0], [2, 0, 1]], 4: permutations([0, 1, 2, 3]) };
+
 /**
- * Todas as posições fechadas de um acorde num grupo de cordas, da mais grave para a mais aguda.
+ * Todos os desenhos tocáveis de um acorde num grupo de cordas, do baixo mais grave para o mais agudo.
+ * Cada nota do acorde uma só vez e as alturas sempre a subir; a inversão é a da nota mais grave.
  * frets/midis/tones seguem a ordem do grupo (corda grave primeiro); tones[i] é o grau (0 = fundamental).
  */
 export function voicings({ root, type, group, tuning = 'lisboa', limit = Infinity, inversions, from = 0, to = MAX_FRET }) {
@@ -83,21 +98,25 @@ export function voicings({ root, type, group, tuning = 'lisboa', limit = Infinit
   const size = intervals.length;
   const open = group.map((s) => TUNINGS[tuning][s - 1]);
   const result = [];
-  for (let inv = 0; inv < size; inv++) {
+  for (const tones of ORDERS[size]) {
+    const inv = tones[0];
     if (inversions && !inversions.includes(inv)) continue;
-    const tones = group.map((_, i) => (inv + i) % size);
-    const pcs = tones.map((t) => mod12(root + intervals[t]));
-    for (let bass = 0; bass <= MAX_FRET; bass++) {
-      if (mod12(open[0] + bass) !== pcs[0]) continue;
-      const midis = [open[0] + bass];
-      for (let i = 1; i < size; i++) midis.push(midis[i - 1] + mod12(pcs[i] - midis[i - 1]));
-      const frets = midis.map((m, i) => m - open[i]);
-      if (frets.some((f) => f < from || f > to) || span(frets) > limit) continue;
-      const mean = frets.reduce((a, b) => a + b, 0) / size;
-      result.push({ inv, group, frets, midis, tones, mean });
-    }
+    const extend = (frets, midis) => {
+      const i = frets.length;
+      if (i === size) {
+        const closed = midis[i - 1] - midis[0] < 12;
+        if ((size === 4 || closed) && playable(frets, limit)) result.push({ inv, group, frets, midis, tones });
+        return;
+      }
+      for (let fret = mod12(root + intervals[tones[i]] - open[i]); fret <= to; fret += 12) {
+        const midi = open[i] + fret;
+        if (fret >= from && (!i || midi > midis[i - 1])) extend([...frets, fret], [...midis, midi]);
+      }
+    };
+    extend([], []);
   }
-  return result.sort((a, b) => a.midis[0] - b.midis[0]);
+  const height = (v) => v.midis.reduce((a, b) => a + b, 0);
+  return result.sort((a, b) => a.midis[0] - b.midis[0] || span(a.frets) - span(b.frets) || height(a) - height(b));
 }
 
 const step = (o, group, v, root) => ({ root, type: o.type, group, v });
@@ -127,22 +146,25 @@ export function lacking(o) {
 
 /**
  * A alteração mais pequena que não deixa nada em falta: primeiro alargar a zona, depois a abertura,
- * depois as duas. Devolve { cause, patch } como randomFix, ou null se não faltar nada.
+ * depois as duas e por fim as inversões (todas, pela mais próxima). Devolve { cause, patch } como
+ * randomFix, ou null se não faltar nada.
  */
 export function sequenceFix(o) {
   const all = Array.from({ length: chordSize(o.type) }, (_, i) => i);
   if (o.mode !== 'fixa' && !o.inversions.length) return { cause: 'inversions', patch: { inversions: all } };
   if (!lacking(o)) return null;
   const zone = { from: 0, to: MAX_FRET };
-  const wider = [4, 5, 6, 7].filter((limit) => limit > o.limit);
+  const wider = [COMFORT_SPAN, STRETCH_SPAN].filter((limit) => limit > o.limit);
+  const free = { mode: 'proxima', inversions: all };
   const tries = [
     ['zone', zone],
     ...wider.map((limit) => ['limit', { limit }]),
     ...wider.map((limit) => ['limit', { ...zone, limit }]),
+    ...[{}, zone].flatMap((extra) => [o.limit, ...wider].map((limit) => ['inversions', { ...extra, ...free, limit }])),
   ];
-  const found = tries.find(([, patch]) => !lacking({ ...o, ...patch }));
-  if (found) return { cause: found[0], patch: found[1] };
-  return { cause: 'inversions', patch: { ...zone, limit: 7, inversions: all } };
+  // Com todas as inversões, a abertura esticada e toda a escala não falta nenhum tom (há um teste).
+  const [cause, patch] = tries.find(([, p]) => !lacking({ ...o, ...p })) ?? tries.at(-1);
+  return { cause, patch };
 }
 
 // Treino livre. Os acordes que a escolha permite, cada um com os seus desenhos.
@@ -189,9 +211,9 @@ export function randomStep(pool, previous, random) {
 
 /**
  * Porque é que a escolha não dá nenhum desenho, e a alteração que resolve.
- * Devolve { cause, patch }: patch são os parâmetros a substituir.
+ * Devolve { cause, patch }: patch são os parâmetros a substituir. A abertura nunca passa de maxLimit.
  */
-export function randomFix(params) {
+export function randomFix(params, maxLimit = STRETCH_SPAN) {
   const sizes = [...new Set(params.types.map(chordSize))];
   const allGroups = [...groups(3), ...groups(4)].map((g) => g.join(''));
   if (!params.roots.length) return { cause: 'roots', patch: { roots: ROOTS.map((_, i) => i) } };
@@ -207,14 +229,14 @@ export function randomFix(params) {
   if (works(zone)) return { cause: 'zone', patch: zone };
   // Abertura: o menor aumento que chega, primeiro sem mexer na zona.
   for (const extra of [{}, zone]) {
-    for (let value = 4; value <= 7; value++) {
+    for (let value = COMFORT_SPAN; value <= maxLimit; value++) {
       const limit = { ...params.limit };
       for (const n of sizes) limit[n] = Math.max(limit[n], value);
       if (works({ ...extra, limit })) return { cause: 'limit', patch: { ...extra, limit } };
     }
   }
-  // Nem com 7 trastos: faltam inversões ou grupos.
-  const wider = { ...zone, inversions: [0, 1, 2, 3], limit: { 3: 7, 4: 7 } };
+  // Nem com a maior abertura permitida: faltam inversões ou grupos.
+  const wider = { ...zone, inversions: [0, 1, 2, 3], limit: { 3: maxLimit, 4: maxLimit } };
   if (works(wider)) return { cause: 'inversions', patch: wider };
   return { cause: 'groups', patch: { ...wider, groups: allGroups } };
 }
@@ -269,11 +291,12 @@ export function noteFix(params) {
   return null;
 }
 
-// O desenho v pode chamar-se assim? As notas, do grave para o agudo, têm de ser as dessa inversão.
+// O desenho v pode chamar-se assim? As notas têm de ser as do acorde e a mais grave a da inversão.
 export function isAnswer(v, { root, type, inv }) {
   const { intervals } = CHORDS[type];
-  return intervals.length === v.midis.length && inv < intervals.length
-    && v.midis.every((midi, i) => mod12(midi) === mod12(root + intervals[(inv + i) % intervals.length]));
+  const pcs = v.midis.map(mod12);
+  return intervals.length === pcs.length && inv < intervals.length && pcs[0] === mod12(root + intervals[inv])
+    && intervals.every((interval) => pcs.includes(mod12(root + interval)));
 }
 
 // Todos os nomes certos de um desenho. Mais de um só nos acordes simétricos (aumentada e dim7).
@@ -306,5 +329,6 @@ export function wrongFields(v, guess, options) {
 
 // O mesmo desenho com outro nome certo: os graus passam a contar a partir da nova fundamental.
 export function renamed({ group, v }, { root, type, inv }) {
-  return { root, type, group, v: { ...v, inv, tones: v.tones.map((_, i) => (inv + i) % v.tones.length) } };
+  const tones = v.midis.map((midi) => CHORDS[type].intervals.indexOf(mod12(midi - root)));
+  return { root, type, group, v: { ...v, inv, tones } };
 }

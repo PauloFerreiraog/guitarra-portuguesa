@@ -43,6 +43,7 @@ Uma coluna em todos os ecrãs.
 - Na pergunta as marcas são um círculo escuro, sem texto: nem cor nem forma dizem o grau. Ao revelar voltam as marcas normais.
 - Certo e errado têm sinal (✓, ✗), texto e contorno (tracejado no errado), não só cor.
 - Um campo com uma só opção não se pergunta.
+- "Abertura" só oferece 3, 4 e "5 trastos (esticado)"; em "Acordes" não aparece.
 - Em "Notas" as cordas levam número e não o nome da nota solta, que seria a resposta.
 - "Onde está?": cada casa é um alvo de pelo menos 44 px; o que fica fora da zona está sombreado.
 

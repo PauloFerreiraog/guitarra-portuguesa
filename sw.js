@@ -1,5 +1,5 @@
 // Mudar a versão em cada publicação: é isso que leva os ficheiros novos ao telemóvel.
-const VERSION = 'v9';
+const VERSION = 'v10';
 const PREFIX = 'guitarra-portuguesa-';
 const CACHE = PREFIX + VERSION;
 const FILES = [

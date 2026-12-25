@@ -27,6 +27,7 @@ Em "Treino livre" e "Ciclo de quintas", mãos ocupadas com o instrumento; em "No
 - Dois ecrãs: escolher o modo e os parâmetros; praticar, sem opções à vista.
 - Para tocar ("Treino livre", "Ciclo de quintas"): o desenho começa escondido (nome, inversão e cordas à vista), "Mostrar" revela-o. Há também "Ouvir".
 - Para responder ("Notas", "Acordes"): a app corrige; errada, tenta-se outra vez ou "Mostrar". Conta as certas à primeira na sessão. "Ouvir" só depois de responder, e nada no ecrã nem para leitores de ecrã diz a resposta antes.
+- Os desenhos têm de se tocar: até 4 trastos (5, "esticado", à escolha no "Treino livre" e por defeito nas tétrades do ciclo; nunca em "Acordes"); com cordas soltas, nada acima do trasto 5. Tríades fechadas; tétrades por qualquer ordem em 4 cordas juntas, sempre a subir, com a inversão dada pela nota mais grave.
 - Por defeito só entram desenhos com todos os trastos entre 0 e 12. "Do trasto" e "Ao trasto" (0 a 22) mudam a zona, a mesma nos quatro modos.
 - Português de Portugal.
 - Sem contas, sem dados guardados, sem dependências nem build. Funciona sem internet (PWA), com caminhos relativos.

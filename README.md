@@ -7,6 +7,7 @@ App web (PWA) para treinar tríades e tétrades na guitarra portuguesa, nas afin
   - "Ciclo de quintas": os 12 tons; também em quartas.
   - "Notas": "Que nota é esta?" (uma marca na escala, diz-se a nota) ou "Onde está?" (toca-se em todas as casas dessa nota).
   - "Acordes": "Que acorde é este?" (vê-se o desenho, diz-se a fundamental, o tipo e a inversão). Usa os mesmos parâmetros do "Treino livre"; na aumentada e na dim7 qualquer nome certo conta.
+- Desenhos tocáveis: no máximo 4 trastos ocupados e, com cordas soltas, nada acima do trasto 5. As tríades são em posição fechada; as tétrades têm as 4 notas por qualquer ordem em 4 cordas juntas, sempre a subir, e a inversão é a da nota mais grave. "Acordes" usa sempre esta regra; no "Treino livre" é o que vem escolhido (pode ir a 3 ou a 5, "esticado"); no "Ciclo de quintas" as tétrades vêm em 5, para não faltarem tons.
 - Instalar no Android (e no computador com Chrome ou Edge): a janela do próprio browser abre no primeiro toque num botão do ecrã de escolha, ou em "Terminar". No site não há botão de instalar.
 - No iPhone e no iPad é por Partilhar, Adicionar ao ecrã principal.
 - As capturas `screenshot-*.png` são da app e só servem a janela de instalação (não vão para a cache).

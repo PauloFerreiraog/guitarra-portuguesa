@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CHORDS, ROOTS, TUNINGS, MAX_FRET, DEFAULT_ZONE, lacking, sequenceFix, groups, chordSize, spell, noteName, span,
-  voicings, sequenceC, randomPool, randomStep, randomFix,
+  voicings, sequenceC, randomPool, randomStep, randomFix, playable, cycleLimit, COMFORT_SPAN, STRETCH_SPAN,
   STRINGS, pitchNames, noteAt, noteCells, noteStep, noteFix, isAnswer, answersFor, wrongFields, renamed,
 } from './music.js';
 
@@ -64,9 +64,12 @@ test('6. as notas nos trastos são as do acorde, na ordem da inversão', () => {
               assert.ok(f >= 0 && f <= MAX_FRET);
               const midi = TUNINGS[tuning][group[i] - 1] + f;
               assert.equal(midi, v.midis[i]);
-              assert.equal(midi % 12, (root + intervals[(v.inv + i) % intervals.length]) % 12);
-              if (i) assert.ok(midi > v.midis[i - 1] && midi - v.midis[0] < 12);
+              assert.equal(v.tones[i], (intervals.indexOf((midi - root + 120) % 12)));
+              if (i) assert.ok(midi > v.midis[i - 1]);
             });
+            assert.equal(v.inv, v.tones[0]);
+            assert.equal(new Set(v.tones).size, intervals.length);
+            if (intervals.length === 3) assert.ok(v.midis[2] - v.midis[0] < 12); // tríades fechadas
           }
         }
       }
@@ -96,17 +99,17 @@ test('contagens de desenhos móveis que passam cada limite', () => {
     for (const type of Object.keys(CHORDS).filter((t) => chordSize(t) === size)) {
       for (const group of groups(size)) {
         for (let inv = 0; inv < size; inv++) {
-          let shape;
-          for (let root = 0; !shape && root < 12; root++) {
-            shape = voicings({ root, type, group, inversions: [inv] }).find((v) => v.frets.every((f) => f > 0));
-          }
-          if (span(shape.frets) <= limit) n++;
+          // Há algum desenho móvel desta forma que caiba no limite?
+          const fits = ROOTS.some((_, root) => voicings({ root, type, group, inversions: [inv], limit })
+            .some((v) => v.frets.every((f) => f > 0)));
+          if (fits) n++;
         }
       }
     }
     return n;
   };
-  assert.deepEqual([4, 5, 6, 7].map((l) => count(4, l)), [11, 32, 55, 60]);
+  // Só com posições fechadas as tétrades davam 11 formas em 4 trastos e 32 em 5.
+  assert.deepEqual([4, 5].map((l) => count(4, l)), [37, 56]);
   assert.equal(count(3, 4), 41);
 });
 
@@ -259,7 +262,11 @@ test('o aviso aponta a causa certa e a correção não deixa nada em falta', () 
   assert.equal(sequenceFix(zoned), null);
   check({ ...zoned, from: 10, to: 10 }, 'zone');
   check({ ...zoned, from: 3, to: 5 }, 'zone');
-  check({ ...zoned, type: 'maj7', group: [4, 3, 2, 1], limit: 4, mode: 'fixa', inversion: 1 }, 'limit');
+  check({ ...zoned, type: 'dim7', group: [4, 3, 2, 1], inversions: [0, 1, 2, 3], limit: 4 }, 'limit');
+  // Inversão fixa que nem a 5 trastos chega aos 12 tons: passa para a mais próxima.
+  const stuck = { ...zoned, type: 'maj7', group: [5, 4, 3, 2], limit: 5, mode: 'fixa', inversion: 1, inversions: [0, 1, 2, 3] };
+  check(stuck, 'inversions');
+  assert.equal(sequenceFix(stuck).patch.mode, 'proxima');
   assert.equal(sequenceFix({ ...zoned, inversions: [] }).cause, 'inversions');
 });
 
@@ -395,4 +402,117 @@ test('Notas sem casas: diz a causa', () => {
   assert.equal(noteStep(params, 'nome', null, Math.random), null);
   assert.equal(noteFix({ ...params, strings: [] }).cause, 'strings');
   assert.equal(noteFix({ ...params, naturals: false }), null);
+});
+
+// ---------- Desenhos tocáveis ----------
+
+test('regra de tocável: até 4 trastos; com cordas soltas, nada acima do 5', () => {
+  assert.ok(playable([5, 6, 7, 8]));
+  assert.ok(!playable([8, 5, 6, 3]));
+  assert.ok(!playable([5, 6, 7, 9]));
+  assert.ok(playable([5, 6, 7, 9], 5));
+  assert.ok(playable([0, 2, 5, 4]));
+  assert.ok(!playable([0, 6, 7, 8]));
+  assert.ok(!playable([0, 10, 12]));
+});
+
+const STRICT = { 3: COMFORT_SPAN, 4: COMFORT_SPAN };
+const everyGroup = [...groups(3), ...groups(4)].map((g) => g.join(''));
+const everything = {
+  roots: ROOTS.map((_, i) => i), types: Object.keys(CHORDS), groups: everyGroup, inversions: [0, 1, 2, 3],
+  limit: STRICT, from: 0, to: MAX_FRET,
+};
+
+test('Acordes: em todos os tipos, tons, grupos, inversões e afinações nenhum desenho viola a regra', () => {
+  for (const tuning of Object.keys(TUNINGS)) {
+    const pool = randomPool({ ...everything, tuning });
+    assert.equal(pool.length, 12 * Object.keys(CHORDS).length); // cada tom de cada tipo tem desenhos
+    for (const { root, type, shapes } of pool) {
+      const { intervals } = CHORDS[type];
+      for (const { group, frets, midis, inv } of shapes) {
+        const where = `${tuning} ${ROOTS[root]} ${type} ${group} ${frets}`;
+        const stopped = frets.filter((f) => f > 0);
+        assert.ok(Math.max(...stopped) - Math.min(...stopped) + 1 <= 4, where);
+        if (frets.includes(0)) assert.ok(Math.max(...frets) <= 5, where);
+        assert.equal(group.length, intervals.length, where);
+        group.forEach((s, i) => i && assert.equal(s, group[i - 1] - 1, where));
+        assert.deepEqual(midis, frets.map((f, i) => TUNINGS[tuning][group[i] - 1] + f), where);
+        midis.forEach((m, i) => i && assert.ok(m > midis[i - 1], where));
+        assert.deepEqual(midis.map((m) => m % 12).sort(), intervals.map((i) => (root + i) % 12).sort(), where);
+        assert.equal(midis[0] % 12, (root + intervals[inv]) % 12, where);
+      }
+    }
+  }
+});
+
+test('não falta nenhum desenho: os mesmos que experimentando todos os trastos até ao 12', () => {
+  for (const tuning of Object.keys(TUNINGS)) {
+    for (const size of [3, 4]) {
+      for (const group of groups(size)) {
+        const found = new Map(); // "tom tipo" -> desenhos
+        const fill = (frets) => {
+          if (frets.length < size) {
+            for (let f = 0; f <= 12; f++) fill([...frets, f]);
+            return;
+          }
+          const midis = frets.map((f, i) => TUNINGS[tuning][group[i] - 1] + f);
+          if (!playable(frets) || midis.some((m, i) => i && m <= midis[i - 1])) return;
+          if (size === 3 && midis[2] - midis[0] >= 12) return;
+          const pcs = [...new Set(midis.map((m) => m % 12))];
+          if (pcs.length !== size) return;
+          for (const [type, { intervals }] of Object.entries(CHORDS)) {
+            if (intervals.length !== size) continue;
+            for (let root = 0; root < 12; root++) {
+              if (!intervals.every((i) => pcs.includes((root + i) % 12))) continue;
+              const key = `${root} ${type}`;
+              found.set(key, [...(found.get(key) ?? []), `${frets}`]);
+            }
+          }
+        };
+        fill([]);
+        for (const [type] of Object.entries(CHORDS).filter(([t]) => chordSize(t) === size)) {
+          for (let root = 0; root < 12; root++) {
+            const list = voicings({ root, type, group, tuning, limit: 4, to: 12 }).map((v) => `${v.frets}`);
+            assert.deepEqual(list.sort(), (found.get(`${root} ${type}`) ?? []).sort(), `${tuning} ${root} ${type} ${group}`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('dim7 e 7 nas cordas 6-5-4-3 passam a ter desenhos', () => {
+  const count = (type) => ROOTS.reduce((n, _, root) => n
+    + voicings({ root, type, group: [6, 5, 4, 3], limit: 4, from: 0, to: 12 }).length, 0);
+  assert.equal(count('dim7'), 44);
+  assert.equal(count('dom7'), 47);
+});
+
+test('a correção de Acordes nunca alarga a abertura para lá de 4 e resulta sempre', () => {
+  for (const type of Object.keys(CHORDS)) {
+    for (const group of groups(chordSize(type))) {
+      for (let inv = 0; inv < chordSize(type); inv++) {
+        for (let root = 0; root < 12; root++) {
+          const p = { ...everything, tuning: 'lisboa', roots: [root], types: [type], groups: [group.join('')], inversions: [inv], from: 7, to: 7 };
+          const fix = randomFix(p, COMFORT_SPAN);
+          assert.deepEqual(Object.values(fix.patch.limit ?? STRICT).filter((l) => l > COMFORT_SPAN), []);
+          assert.ok(randomPool({ ...p, ...fix.patch }).length, `${root} ${type} ${group} ${inv}`);
+        }
+      }
+    }
+  }
+});
+
+test('ciclo: tríades com 4 e tétrades com 5, pela mais próxima, não deixam tons em falta', () => {
+  assert.equal(cycleLimit('maj'), 4);
+  assert.equal(cycleLimit('dim7'), STRETCH_SPAN);
+  for (const tuning of Object.keys(TUNINGS)) {
+    for (const type of Object.keys(CHORDS)) {
+      const inversions = CHORDS[type].intervals.map((_, i) => i);
+      for (const group of groups(chordSize(type))) {
+        const o = { root: C, type, group, tuning, limit: cycleLimit(type), inversions, direction: 7, ...DEFAULT_ZONE };
+        assert.equal(lacking(o), 0, `${tuning} ${type} ${group}`);
+      }
+    }
+  }
 });

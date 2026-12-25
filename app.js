@@ -1,6 +1,6 @@
 import {
-  CHORDS, ROOTS, TUNINGS, MAX_FRET, INTERVAL_NAMES, groups, chordSize, defaultLimit,
-  DEFAULT_ZONE, spell, noteName, rootName, sequenceC, sequenceFix,
+  CHORDS, ROOTS, TUNINGS, MAX_FRET, INTERVAL_NAMES, groups, chordSize,
+  COMFORT_SPAN, STRETCH_SPAN, cycleLimit, DEFAULT_ZONE, spell, noteName, rootName, sequenceC, sequenceFix,
   randomPool, randomStep, randomFix,
   STRINGS, pitchNames, noteAt, noteCells, noteStep, noteFix, answersFor, wrongFields, renamed,
 } from './music.js';
@@ -11,7 +11,8 @@ const INVERSIONS = ['Fundamental', '1.ª inversão', '2.ª inversão', '3.ª inv
 const state = {
   exercise: 'livre', root: 0, type: 'maj', tuning: 'lisboa',
   group: { 3: 3, 4: 2 }, // índice em groups(); por defeito as cordas mais agudas
-  limit: { 3: defaultLimit('maj'), 4: defaultLimit('maj7') },
+  limit: { 3: COMFORT_SPAN, 4: COMFORT_SPAN }, // abertura do treino livre
+  cycleLimit: { 3: cycleLimit('maj'), 4: cycleLimit('maj7') },
   inversions: { 3: [0, 1, 2], 4: [0, 1, 2, 3] },
   direction: 7, cmode: 'proxima', cinv: 0,
   names: 'solfejo', dots: 'nota',
@@ -58,7 +59,7 @@ function options() {
     type: state.type,
     group: groups(n)[state.group[n]],
     tuning: state.tuning,
-    limit: state.limit[n],
+    limit: state.cycleLimit[n],
     inversions: state.inversions[n],
     direction: state.direction,
     mode: state.cmode,
@@ -84,7 +85,10 @@ function rebuild() {
   goTo(0);
 }
 
-const randomParams = () => ({ ...state.random, ...state.frets, tuning: state.tuning, limit: state.limit });
+// No modo Acordes os desenhos são sempre confortáveis: a abertura não se escolhe.
+const STRICT_LIMIT = { 3: COMFORT_SPAN, 4: COMFORT_SPAN };
+const poolLimit = () => (chords() ? STRICT_LIMIT : state.limit);
+const randomParams = () => ({ ...state.random, ...state.frets, tuning: state.tuning, limit: poolLimit() });
 const total = () => pool.reduce((sum, c) => sum + c.shapes.length, 0);
 
 function goTo(i) {
@@ -146,7 +150,8 @@ function metrics() {
   // Deitado cabe o máximo de trastos (o braço inteiro, se der); em pé as marcas são maiores.
   // Nunca tão grandes que o desenho mais aberto não caiba no ecrã.
   const sizes = pooled() ? state.random.types.map(chordSize) : [size()];
-  const reach = notes() ? 4 : Math.max(4, ...sizes.map((n) => state.limit[n]));
+  const limits = pooled() ? poolLimit() : state.cycleLimit;
+  const reach = notes() ? COMFORT_SPAN : Math.max(COMFORT_SPAN, ...sizes.map((n) => limits[n]));
   // "Onde está?": cada casa é um alvo para o polegar.
   const smallest = finding() ? 44 : innerWidth > innerHeight ? 34 : Math.min(44, width / (reach + 0.3));
   const last = lastFret();
@@ -335,6 +340,7 @@ const FIXES = {
 };
 
 const zoneText = () => `entre os trastos ${state.frets.from} e ${state.frets.to}`;
+const limitText = (limit) => `${limit}${limit === STRETCH_SPAN ? ' (esticado)' : ''}`;
 
 // O aviso do ecrã de escolha: o que falta, porquê, e o botão que resolve. null se não faltar nada.
 function notice() {
@@ -347,12 +353,12 @@ function notice() {
   }
   if (pooled()) {
     if (steps.length) return null;
-    const { cause, patch } = randomFix(randomParams());
+    const { cause, patch } = randomFix(randomParams(), chords() ? COMFORT_SPAN : STRETCH_SPAN);
     let [reason, label] = FIXES[cause];
     if (cause === 'zone') reason = `Nenhum desenho cabe ${zoneText()}.`;
     if (cause === 'limit') {
       const values = [...new Set(state.random.types.map(chordSize))]
-        .map((size) => `${patch.limit[size]} nas ${size === 3 ? 'tríades' : 'tétrades'}`);
+        .map((size) => `${limitText(patch.limit[size])} nas ${size === 3 ? 'tríades' : 'tétrades'}`);
       label = `Abertura: ${values.join(' e ')}${'from' in patch ? ', em toda a escala' : ''}`;
     }
     return { reason, label, patch };
@@ -371,9 +377,14 @@ function notice() {
   const why = cause === 'zone' ? zoneText()
     : cause === 'inversions' ? 'com estas inversões'
       : 'from' in patch ? `${zoneText()} ${opening}` : opening;
-  const label = cause === 'zone' ? FIXES.zone[1]
-    : cause === 'inversions' ? FIXES.inversions[1]
-      : `Aumentar o limite para ${patch.limit}${'from' in patch ? ', em toda a escala' : ''}`;
+  const everywhere = 'from' in patch ? ', em toda a escala' : '';
+  let label = `Aumentar o limite para ${limitText(patch.limit)}${everywhere}`;
+  if (cause === 'zone') label = FIXES.zone[1];
+  if (cause === 'inversions') {
+    label = patch.mode && state.cmode === 'fixa' ? 'Usar a inversão mais próxima' : FIXES.inversions[1];
+    if (patch.limit > o.limit) label += `, abertura ${limitText(patch.limit)}`;
+    label += everywhere;
+  }
   return { reason: `${what} ${why}.`, label, patch };
 }
 
@@ -444,7 +455,6 @@ function renderPlay() {
 
   $('reveal').hidden = revealed || !step.v;
   $('listen').disabled = !step.v;
-  $('prev').disabled = false;
   $('prev').disabled = random ? index === 0 : count < 2;
   $('forward').disabled = count < 2;
 
@@ -680,7 +690,7 @@ function fillChordControls() {
   $('group').innerHTML = groups(n)
     .map((g, i) => `<option value="${i}">${g.join('-')}</option>`).join('');
   $('group').value = state.group[n];
-  $('limit').value = state.limit[n];
+  $('limit').value = state.cycleLimit[n];
   $('cinv').innerHTML = INVERSIONS.slice(0, n)
     .map((label, i) => `<option value="${i}">${label}</option>`).join('');
   $('cinv').value = state.cinv = Math.min(state.cinv, n - 1);
@@ -737,6 +747,7 @@ function renderRandom() {
     $(`limit${n}`).value = state.limit[n];
     $(`limit${n}-field`).hidden = !chosenSizes().includes(n);
   }
+  $('p-limit').hidden = chords();
 }
 
 for (const key of Object.keys(PARAMS)) {
@@ -883,12 +894,12 @@ option('root', (v) => { state.root = +v; });
 option('type', (v) => { state.type = v; fillChordControls(); });
 option('group', (v) => { state.group[size()] = +v; });
 option('tuning', (v) => { state.tuning = v; });
-option('limit', (v) => { state.limit[size()] = +v; });
+option('limit', (v) => { state.cycleLimit[size()] = +v; });
 // A zona nunca fica ao contrário: o outro extremo acompanha.
 option('from', (v) => { state.frets.from = +v; state.frets.to = Math.max(state.frets.to, +v); });
 option('to', (v) => { state.frets.to = +v; state.frets.from = Math.min(state.frets.from, +v); });
-option('limit3', (v) => { state.limit[3] = +v; fillChordControls(); });
-option('limit4', (v) => { state.limit[4] = +v; fillChordControls(); });
+option('limit3', (v) => { state.limit[3] = +v; });
+option('limit4', (v) => { state.limit[4] = +v; });
 option('direction', (v) => { state.direction = +v; });
 option('cmode', (v) => { state.cmode = v; });
 option('cinv', (v) => { state.cinv = +v; });
@@ -932,17 +943,18 @@ onClick('start', start);
 onClick('exit', finish);
 onClick('notice-fix', () => {
   const n = size();
-  const { from, to, limit, inversions, ...rest } = notice().patch;
+  const { from, to, limit, inversions, mode, ...rest } = notice().patch;
   if (from !== undefined) state.frets = { from, to };
   if (notes()) {
     if (rest.strings) state.strings = rest.strings;
   } else if (pooled()) {
     // No treino livre a abertura vem por número de notas e o resto são parâmetros do sorteio.
-    Object.assign(state.limit, limit);
+    if (!chords()) Object.assign(state.limit, limit);
     Object.assign(state.random, rest, inversions && { inversions });
   } else {
-    if (limit) state.limit[n] = limit;
+    if (limit) state.cycleLimit[n] = limit;
     if (inversions) state.inversions[n] = inversions;
+    if (mode) $('cmode').value = state.cmode = mode;
   }
   fillChordControls();
   rebuild();
