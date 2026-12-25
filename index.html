@@ -5,42 +5,83 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Guitarra Portuguesa: tríades e tétrades</title>
   <meta name="description" content="Treino de tríades e tétrades na guitarra portuguesa.">
-  <meta name="theme-color" content="#101a30">
+  <meta name="theme-color" content="#e9edf3">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="preload" href="fonts/barlow-semi-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <header>
-    <h1>Guitarra Portuguesa <span>tríades e tétrades</span></h1>
-    <nav id="exercises" class="segmented" aria-label="Exercício">
-      <button type="button" data-value="A"><b>A</b> Pela escala</button>
-      <button type="button" data-value="B"><b>B</b> Pelas cordas</button>
-      <button type="button" data-value="C"><b>C</b> Ciclo</button>
-      <button type="button" data-value="D"><b>D</b> Aleatório</button>
-    </nav>
-  </header>
+  <h1>Guitarra Portuguesa <span>tríades e tétrades</span></h1>
 
-  <main>
+  <details id="options">
+    <summary>Opções</summary>
+    <div class="panel options-grid">
+      <label>Afinação
+        <select id="tuning">
+          <option value="lisboa">Lisboa</option>
+          <option value="coimbra">Coimbra</option>
+        </select>
+      </label>
+      <label id="limit-field">Abertura máxima
+        <select id="limit">
+          <option value="3">3 trastos</option>
+          <option value="4">4 trastos</option>
+          <option value="5">5 trastos</option>
+          <option value="6">6 trastos</option>
+          <option value="7">7 trastos</option>
+        </select>
+      </label>
+      <label>Nomes das notas
+        <select id="names">
+          <option value="solfejo">Dó Ré Mi</option>
+          <option value="letras">C D E</option>
+        </select>
+      </label>
+      <label data-only="C">Ciclo de
+        <select id="direction">
+          <option value="5">Quartas</option>
+          <option value="7">Quintas</option>
+        </select>
+      </label>
+      <label data-only="C">Inversões no ciclo
+        <select id="cmode">
+          <option value="proxima">Inversão mais próxima</option>
+          <option value="fixa">Mesma inversão sempre</option>
+        </select>
+      </label>
+      <label id="cinv-field">Inversão fixa<select id="cinv"></select></label>
+      <fieldset id="inversions"><legend>Inversões que entram</legend></fieldset>
+    </div>
+  </details>
+
+  <nav id="exercises" class="segmented" aria-label="Exercício">
+    <button type="button" data-value="A"><b>A</b> Pela escala</button>
+    <button type="button" data-value="B"><b>B</b> Pelas cordas</button>
+    <button type="button" data-value="C"><b>C</b> Ciclo</button>
+    <button type="button" data-value="D"><b>D</b> Aleatório</button>
+  </nav>
+
+  <div id="setup">
     <div id="quick" class="quick">
       <label><span id="root-label">Tom</span><select id="root"></select></label>
       <label>Acorde<select id="type"></select></label>
       <label id="group-field">Cordas<select id="group"></select></label>
       <div id="zone-field" class="zone">
-        <button type="button" id="zone-down" aria-label="Zona mais grave">◀ grave</button>
+        <button type="button" id="zone-down" aria-label="Zona mais grave"><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10 1v10L2 6z"/></svg> grave</button>
         <output id="zone-label"></output>
-        <button type="button" id="zone-up" aria-label="Zona mais aguda">aguda ▶</button>
+        <button type="button" id="zone-up" aria-label="Zona mais aguda">aguda <svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1v10l8-5z"/></svg></button>
       </div>
     </div>
 
     <details id="random" hidden>
-      <summary>Parâmetros: <span id="summary"></span></summary>
-      <div class="params">
+      <summary><b>Parâmetros</b> <span id="summary"></span></summary>
+      <div class="panel params">
         <section id="p-roots" aria-label="Tons">
           <div class="param-head">
-            <h3>Tons</h3>
+            <h2>Tons</h2>
             <button type="button" data-all="sim">Todos</button>
             <button type="button" data-all="nao">Nenhum</button>
           </div>
@@ -48,7 +89,7 @@
         </section>
         <section id="p-types" aria-label="Tipos de acorde">
           <div class="param-head">
-            <h3>Tipos de acorde</h3>
+            <h2>Tipos de acorde</h2>
             <button type="button" data-all="sim">Todos</button>
             <button type="button" data-all="nao">Nenhum</button>
           </div>
@@ -56,7 +97,7 @@
         </section>
         <section id="p-groups" aria-label="Grupos de cordas">
           <div class="param-head">
-            <h3>Grupos de cordas</h3>
+            <h2>Grupos de cordas</h2>
             <button type="button" data-all="sim">Todos</button>
             <button type="button" data-all="nao">Nenhum</button>
           </div>
@@ -65,93 +106,61 @@
         </section>
         <section id="p-inversions" aria-label="Inversões">
           <div class="param-head">
-            <h3>Inversões</h3>
+            <h2>Inversões</h2>
             <button type="button" data-all="sim">Todos</button>
             <button type="button" data-all="nao">Nenhum</button>
           </div>
           <div class="chips"></div>
         </section>
         <section aria-label="Zona da escala">
-          <h3>Zona da escala</h3>
+          <h2>Zona da escala</h2>
           <div class="pair">
             <label>Do trasto<select id="from"></select></label>
             <label>Ao trasto<select id="to"></select></label>
           </div>
           <div class="pair">
-          <label id="limit3-field">Abertura nas tríades<select id="limit3"></select></label>
-          <label id="limit4-field">Abertura nas tétrades<select id="limit4"></select></label>
+            <label id="limit3-field">Abertura nas tríades<select id="limit3"></select></label>
+            <label id="limit4-field">Abertura nas tétrades<select id="limit4"></select></label>
           </div>
         </section>
       </div>
     </details>
+  </div>
 
-    <section class="card" aria-label="Acorde atual">
-      <div class="chord-line">
-        <h2 id="chord" aria-live="polite"></h2>
-        <p id="counter"></p>
-      </div>
+  <section id="card" aria-label="Acorde atual">
+    <p id="chord" aria-live="polite"></p>
+    <div class="chord-line">
       <p id="detail"></p>
-      <p id="next"></p>
-    </section>
+      <p id="counter"></p>
+    </div>
+    <p id="next"></p>
+  </section>
 
+  <main>
     <div id="empty" class="notice" hidden>
       <p id="empty-text"></p>
       <button type="button" id="empty-fix" class="primary"></button>
     </div>
     <p id="missing" class="notice" hidden></p>
 
-    <div id="board-scroll" tabindex="0" role="region" aria-label="Escala">
-      <svg id="board" role="img"></svg>
-    </div>
-
-    <div class="legend">
-      <ul id="legend"></ul>
-      <button type="button" id="dots"></button>
-    </div>
-
-    <details id="options">
-      <summary>Opções</summary>
-      <div class="options-grid">
-        <label>Afinação
-          <select id="tuning">
-            <option value="lisboa">Lisboa</option>
-            <option value="coimbra">Coimbra</option>
-          </select>
-        </label>
-        <label id="limit-field">Abertura máxima
-          <select id="limit">
-            <option value="3">3 trastos</option>
-            <option value="4">4 trastos</option>
-            <option value="5">5 trastos</option>
-            <option value="6">6 trastos</option>
-            <option value="7">7 trastos</option>
-          </select>
-        </label>
-        <label>Nomes das notas
-          <select id="names">
-            <option value="solfejo">Dó Ré Mi</option>
-            <option value="letras">C D E</option>
-          </select>
-        </label>
-        <label data-only="C">Ciclo de
-          <select id="direction">
-            <option value="5">Quartas</option>
-            <option value="7">Quintas</option>
-          </select>
-        </label>
-        <label data-only="C">Inversões no ciclo
-          <select id="cmode">
-            <option value="proxima">Inversão mais próxima</option>
-            <option value="fixa">Mesma inversão sempre</option>
-          </select>
-        </label>
-        <label id="cinv-field">Inversão fixa<select id="cinv"></select></label>
-        <fieldset id="inversions"><legend>Inversões que entram</legend></fieldset>
+    <div id="board-wrap">
+      <svg id="open" aria-hidden="true"></svg>
+      <div id="board-scroll" tabindex="0" role="region" aria-label="Escala">
+        <svg id="board" role="img"></svg>
       </div>
-    </details>
+    </div>
   </main>
 
+  <div id="legend-bar">
+    <ul id="legend" aria-label="Significado das marcas"></ul>
+    <div id="dots" class="segmented" role="group" aria-label="Texto nas marcas">
+      <button type="button" data-value="nota">Notas</button>
+      <button type="button" data-value="intervalo">Intervalos</button>
+    </div>
+  </div>
+
   <footer class="bar">
+    <button type="button" id="done" class="primary">Feito</button>
     <div class="row">
       <div id="practice" class="segmented" role="group" aria-label="Modo">
         <button type="button" data-value="ver">Ver</button>
@@ -160,9 +169,9 @@
       <button type="button" id="listen">Ouvir</button>
     </div>
     <div class="row nav">
-      <button type="button" id="prev">◀ Anterior</button>
+      <button type="button" id="prev" aria-label="Anterior"><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10 1v10L2 6z"/></svg><span>Anterior</span></button>
       <button type="button" id="reveal" class="primary">Mostrar</button>
-      <button type="button" id="forward">Seguinte ▶</button>
+      <button type="button" id="forward" class="primary" aria-label="Seguinte"><span>Seguinte</span><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1v10l8-5z"/></svg></button>
     </div>
   </footer>
 </body>

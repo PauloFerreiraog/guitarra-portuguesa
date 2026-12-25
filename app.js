@@ -103,53 +103,94 @@ function reveal() {
 
 // ---------- Desenho ----------
 
-const NUT = 76;
-const FRET = 54;
-const WIDTH = NUT + MAX_FRET * FRET + 12;
-const HEIGHT = 262;
-const stringY = (s) => 28 + (s - 1) * 36;
-const fretX = (f) => (f === 0 ? NUT - 24 : NUT + (f - 0.5) * FRET);
 const MARKED = [3, 5, 7, 9, 12, 15, 17, 19, 21];
+const OPEN_WIDTH = 52; // coluna fixa: nomes das cordas e cordas soltas
+const FOOT = 28; // números dos trastos
 
-function board(step) {
+// Forma por grau (a cor não é a única pista): quadrado, círculo, losango, hexágono.
+function mark(tone, x, y, r) {
+  const cls = `class="degree-${tone}"`;
+  if (tone === 0) return `<rect ${cls} x="${x - r * 0.9}" y="${y - r * 0.9}" width="${r * 1.8}" height="${r * 1.8}" rx="${r * 0.22}"/>`;
+  if (tone === 1) return `<circle ${cls} cx="${x}" cy="${y}" r="${r}"/>`;
+  const points = tone === 2
+    ? [[0, -1.12], [1.12, 0], [0, 1.12], [-1.12, 0]]
+    : [[-0.55, -0.96], [0.55, -0.96], [1.1, 0], [0.55, 0.96], [-0.55, 0.96], [-1.1, 0]];
+  return `<polygon ${cls} points="${points.map(([px, py]) => `${x + px * r},${y + py * r}`).join(' ')}"/>`;
+}
+
+// Medidas em píxeis reais. Só dependem do espaço e das escolhas, nunca do desenho atual:
+// assim o tamanho não muda de acorde para acorde nem denuncia a posição.
+function metrics() {
+  const width = $('board-scroll').clientWidth || 300;
+  const gap = Math.max(26, Math.min(68, ($('board-wrap').clientHeight - FOOT) / 6));
+  const sizes = state.exercise === 'D' ? state.random.types.map(chordSize) : [size()];
+  const reach = Math.max(4, ...sizes.map((n) => state.limit[n]));
+  const fret = width >= 800 ? (width - 8) / MAX_FRET : Math.min(84, width / Math.max(5.6, reach + 0.3));
+  const r = Math.min(fret * 0.49, gap * 0.45, 26);
+  return { gap, fret, r, height: gap * 6 + FOOT, width: fret * MAX_FRET + 8 };
+}
+
+const stringY = (s, m) => m.gap * (s - 0.5);
+const fretX = (f, m) => (f - 0.5) * m.fret; // trasto 0 é desenhado na coluna fixa
+
+// Ordens duplas: 1 a 3 de aço em uníssono; 4 a 6 um bordão de bronze e a corda fina à oitava.
+function course(s, x1, x2, m, dim) {
+  const y = stringY(s, m);
+  const wires = s >= 4
+    ? [[-3, 1.4 + (s - 3) * 0.7, '#d8a755'], [3, 1, '#e3e7ee']]
+    : [[-2.5, 0.8 + s * 0.2, '#e3e7ee'], [2.5, 0.8 + s * 0.2, '#e3e7ee']];
+  return wires.map(([offset, w, color]) =>
+    `<line x1="${x1}" x2="${x2}" y1="${y + offset}" y2="${y + offset}" stroke="${color}" stroke-width="${w}" opacity="${dim ? 0.25 : 0.95}"/>`).join('');
+}
+
+function dot(step, i, x, y, m) {
+  const tone = step.v.tones[i];
+  const label = state.dots === 'nota'
+    ? noteName(spell(step.root, step.type)[tone], state.names)
+    : INTERVAL_NAMES[CHORDS[step.type].intervals[tone]];
+  const font = Math.max(12, m.r * (label.length > 2 ? 0.78 : 0.98));
+  return `<g class="dot">${mark(tone, x, y, m.r)}<text x="${x}" y="${y + 1}" style="font-size:${font}px">${label}</text></g>`;
+}
+
+function drawBoard(step) {
+  const m = metrics();
   const group = step?.v?.group ?? ('BD'.includes(state.exercise) ? [] : groups(size())[state.group[size()]]);
-  let svg = `<rect x="${NUT}" y="10" width="${MAX_FRET * FRET}" height="216" fill="#43261b"/>`;
+  const dim = (s) => group.length > 0 && !group.includes(s);
+  const shape = step?.v && !hidden() ? step.v : null;
+  const bottom = m.gap * 6;
+  let board = '';
+  let open = `<rect x="${OPEN_WIDTH - 2}" y="0" width="2" height="${bottom}" fill="#4a3f36"/>`;
   for (const f of MARKED) {
-    const ys = f === 12 ? [82, 154] : [118];
-    for (const y of ys) svg += `<circle cx="${fretX(f)}" cy="${y}" r="7" fill="#d9c8b4" opacity=".3"/>`;
+    for (const y of f === 12 ? [2, 4] : [3]) board += `<circle cx="${fretX(f, m)}" cy="${m.gap * y}" r="${Math.min(9, m.fret * 0.14)}" fill="#e8e2d6" opacity=".22"/>`;
   }
   for (let f = 0; f <= MAX_FRET; f++) {
-    const x = NUT + f * FRET;
-    svg += f === 0
-      ? `<rect x="${x - 5}" y="10" width="7" height="216" fill="#f3ead3"/>`
-      : `<rect x="${x - 1}" y="10" width="3" height="216" fill="#c4a262"/>`;
-    if (f) svg += `<text class="number${MARKED.includes(f) ? ' marked' : ''}" x="${fretX(f)}" y="244">${f}</text>`;
+    if (f) board += `<rect x="${f * m.fret - 1.5}" y="0" width="3" height="${bottom}" fill="#b9bfc9" opacity=".75"/>`
+      + `<text class="number${MARKED.includes(f) ? ' marked' : ''}" x="${fretX(f, m)}" y="${bottom + FOOT / 2}">${f}</text>`;
   }
-  svg += `<text class="number" x="${fretX(0)}" y="244">0</text>`;
+  open += `<text class="number" x="${OPEN_WIDTH / 2 - 2}" y="${bottom + FOOT / 2}">0</text>`;
+  board += `<rect x="0" y="0" width="5" height="${bottom}" fill="#f1ead9"/>`;
   for (let s = 1; s <= 6; s++) {
-    const y = stringY(s);
-    const width = 0.9 + s * 0.22;
-    const opacity = group.length && !group.includes(s) ? 0.3 : 0.95;
-    // Ordens duplas: duas cordas por linha.
-    for (const offset of [-2.5, 2.5]) {
-      svg += `<line x1="26" x2="${WIDTH - 12}" y1="${y + offset}" y2="${y + offset}" stroke="#e9e3d3" stroke-width="${width}" opacity="${opacity}"/>`;
+    const y = stringY(s, m);
+    board += course(s, 0, m.width, m, dim(s));
+    open += course(s, 0, OPEN_WIDTH - 5, m, true);
+    const i = shape ? shape.group.indexOf(s) : -1;
+    if (i >= 0 && shape.frets[i] === 0) {
+      open += dot(step, i, OPEN_WIDTH / 2 - 2, y, { ...m, r: Math.min(m.r, 20) });
+    } else {
+      open += `<g opacity="${dim(s) ? 0.65 : 1}"><rect x="6" y="${y - 12}" width="34" height="24" rx="5" fill="#0c0908"/>`
+        + `<text class="string-name" x="23" y="${y + 1}">${openName(TUNINGS[state.tuning][s - 1] % 12)}</text></g>`;
     }
-    const open = TUNINGS[state.tuning][s - 1] % 12;
-    svg += `<text class="string-name" x="14" y="${y}">${openName(open)}</text>`;
   }
-  if (step?.v && !hidden()) {
-    const tones = spell(step.root, step.type);
-    step.v.frets.forEach((fret, i) => {
-      const tone = step.v.tones[i];
-      const label = state.dots === 'nota'
-        ? noteName(tones[tone], state.names)
-        : INTERVAL_NAMES[CHORDS[step.type].intervals[tone]];
-      const x = fretX(fret);
-      const y = stringY(step.v.group[i]);
-      svg += `<g class="dot"><circle class="degree-${tone}" cx="${x}" cy="${y}" r="17"/><text x="${x}" y="${y + 1}">${label}</text></g>`;
+  if (shape) {
+    shape.frets.forEach((f, i) => {
+      if (f > 0) board += dot(step, i, fretX(f, m), stringY(shape.group[i], m), m);
     });
   }
-  return svg;
+  for (const [id, width, content] of [['open', OPEN_WIDTH, open], ['board', m.width, board]]) {
+    $(id).setAttribute('width', width);
+    $(id).setAttribute('height', m.height);
+    $(id).innerHTML = content;
+  }
 }
 
 function openName(pc) {
@@ -157,19 +198,39 @@ function openName(pc) {
 }
 
 function scrollToShape(step) {
-  if (!step?.v || hidden()) return;
-  const key = `${step.v.group}|${step.v.frets}|${$('board-scroll').clientWidth}`;
+  const scroller = $('board-scroll');
+  clearTimeout(scrollFallback);
+  // Tapada pelos parâmetros, perde a posição: volta a deslizar quando reaparecer.
+  if (!scroller.clientWidth) { scrolledTo = ''; return; }
+  // Escondido, a escala volta à pestana: a posição não pode dar pistas.
+  if (!step?.v || hidden()) {
+    scrolledTo = '';
+    const home = () => scroller.scrollTo({ left: 0, behavior: 'auto' });
+    home();
+    scrollFallback = setTimeout(home, 100); // um deslize em curso pode sobrepor-se ao primeiro
+    return;
+  }
+  const m = metrics();
+  const key = `${step.v.group}|${step.v.frets}|${scroller.clientWidth}|${m.fret}`;
+  const fretted = step.v.frets.filter((f) => f > 0);
+  const xs = (fretted.length ? fretted : [1]).map((f) => fretX(f, m));
+  const left = Math.max(0, Math.min((Math.min(...xs) + Math.max(...xs)) / 2 - scroller.clientWidth / 2, m.width - scroller.clientWidth));
   if (key === scrolledTo) return;
   scrolledTo = key;
-  const xs = step.v.frets.map(fretX);
-  const scale = $('board').clientWidth / WIDTH;
-  const scroller = $('board-scroll');
   const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const left = ((Math.min(...xs) + Math.max(...xs)) / 2) * scale - scroller.clientWidth / 2;
   scroller.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
   // Com mudanças muito seguidas o browser pode perder um deslize suave: confirmar no fim.
-  clearTimeout(scrollFallback);
-  scrollFallback = setTimeout(() => scroller.scrollTo({ left, behavior: 'auto' }), 700);
+  scrollFallback = setTimeout(() => scroller.scrollTo({ left, behavior: 'auto' }), 500);
+}
+
+// Só o que muda em relação ao acorde atual.
+function nextText(step, next) {
+  if (!next) return '';
+  const parts = [];
+  if (!step || next.root !== step.root || next.type !== step.type) parts.push(chordName(next));
+  if (next.v && next.v.inv !== step?.v?.inv) parts.push(INVERSIONS[next.v.inv]);
+  if (next.v && String(next.v.group) !== String(step?.v?.group)) parts.push(stringsText(next.v.group));
+  return `A seguir: ${parts.join(' · ') || 'outra posição'}`;
 }
 
 const FIXES = {
@@ -213,9 +274,7 @@ function render() {
     : random ? `Acorde ${index + 1} · ${count} ${count === 1 ? 'desenho' : 'desenhos'}`
       : `${index + 1} / ${count}`;
   $('detail').textContent = step?.v ? `${INVERSIONS[step.v.inv]} · ${stringsText(step.v.group)}` : 'Sem desenho';
-  $('next').textContent = next?.v
-    ? `A seguir: ${chordName(next)} · ${INVERSIONS[next.v.inv]} · ${stringsText(next.v.group)}`
-    : next ? `A seguir: ${chordName(next)}` : '';
+  $('next').textContent = nextText(step, next);
 
   const empty = !step?.v;
   $('empty').hidden = !empty;
@@ -227,19 +286,15 @@ function render() {
   $('missing').hidden = !(missing.length && steps.length);
   $('missing').textContent = `Sem desenho com este limite nas ${missing.map(stringsText).join(' e nas ')}.`;
 
-  $('board').setAttribute('viewBox', `0 0 ${WIDTH} ${HEIGHT}`);
-  $('board').innerHTML = board(step);
   $('board').setAttribute('aria-label', step?.v && !hidden()
     ? step.v.frets.map((f, i) => `corda ${step.v.group[i]}, trasto ${f}`).join('; ')
     : 'Desenho escondido');
 
   const intervals = CHORDS[shown.type].intervals;
   $('legend').innerHTML = (random && !step ? [] : intervals)
-    .map((interval, i) => `<li class="degree-${i}">${DEGREES[i]} (${INTERVAL_NAMES[interval]})</li>`)
+    .map((interval, i) => `<li><svg viewBox="0 0 24 24" aria-hidden="true">${mark(i, 12, 12, 9)}</svg>${DEGREES[i]} (${INTERVAL_NAMES[interval]})</li>`)
     .join('');
-  $('dots').textContent = state.dots === 'nota' ? 'Bolinhas: notas' : 'Bolinhas: intervalos';
-
-  for (const [id, value] of [['exercises', state.exercise], ['practice', state.practice]]) {
+  for (const [id, value] of [['exercises', state.exercise], ['practice', state.practice], ['dots', state.dots]]) {
     for (const button of $(id).querySelectorAll('button')) {
       button.setAttribute('aria-pressed', button.dataset.value === value);
     }
@@ -259,12 +314,13 @@ function render() {
   $('cinv-field').hidden = !fixed;
   $('inversions').hidden = fixed || random;
 
-  $('reveal').hidden = state.practice !== 'adivinhar';
-  $('reveal').disabled = revealed || empty;
+  $('reveal').hidden = state.practice !== 'adivinhar' || revealed || empty;
   $('listen').disabled = empty;
   $('prev').disabled = random ? index === 0 : count < 2;
   $('forward').disabled = count < 2;
 
+  // Por fim: os textos acima já definiram a altura que sobra para a escala.
+  drawBoard(step);
   scrollToShape(step);
 }
 
@@ -432,7 +488,12 @@ function listen() {
 const onClick = (id, handler) => $(id).addEventListener('click', handler);
 const onChange = (id, handler) => $(id).addEventListener('change', (e) => handler(e.target.value, e.target));
 
-for (const [id, key, after] of [['exercises', 'exercise', rebuild], ['practice', 'practice', () => { revealed = false; render(); }]]) {
+const SWITCHES = [
+  ['exercises', 'exercise', rebuild],
+  ['practice', 'practice', () => { revealed = false; render(); }],
+  ['dots', 'dots', render],
+];
+for (const [id, key, after] of SWITCHES) {
   $(id).addEventListener('click', (e) => {
     const button = e.target.closest('button');
     if (!button || state[key] === button.dataset.value) return;
@@ -467,7 +528,6 @@ option('inversions', () => {
 });
 
 onChange('names', (value) => { state.names = value; fillRoots(); render(); });
-onClick('dots', () => { state.dots = state.dots === 'nota' ? 'intervalo' : 'nota'; render(); });
 onClick('zone-down', () => { state.zone--; rebuild(); });
 onClick('zone-up', () => { state.zone++; rebuild(); });
 onClick('prev', () => move(-1));
@@ -506,7 +566,26 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-addEventListener('resize', () => scrollToShape(current()));
+// A escala é desenhada à medida do espaço que tem.
+new ResizeObserver(() => { drawBoard(current()); scrollToShape(current()); }).observe($('board-wrap'));
+
+// Deslizar o dedo no acorde também avança e recua (sempre a par dos botões).
+let touch = null;
+$('card').addEventListener('pointerdown', (e) => { touch = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY]; });
+$('card').addEventListener('pointerup', (e) => {
+  if (!touch) return;
+  const dx = e.clientX - touch[0];
+  const dy = e.clientY - touch[1];
+  touch = null;
+  const button = $(dx < 0 ? 'forward' : 'prev');
+  if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy) && !button.disabled) move(dx < 0 ? 1 : -1);
+});
+
+onClick('done', () => { $('random').open = false; });
+// No PC há espaço para as opções ficarem à vista.
+const desktop = matchMedia('(min-width: 1000px) and (min-height: 501px)');
+$('options').open = desktop.matches;
+desktop.addEventListener('change', (e) => { $('options').open = e.matches; });
 
 $('type').innerHTML = [[3, 'Tríades'], [4, 'Tétrades']]
   .map(([n, label]) => `<optgroup label="${label}">${Object.entries(CHORDS)

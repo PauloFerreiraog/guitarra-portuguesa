@@ -6,3 +6,5 @@ App web (PWA) para treinar tríades e tétrades na guitarra portuguesa, nas afin
 - Testes: `node --test`
 - Para experimentar, servir a pasta por HTTP (os módulos não abrem a partir de `file://`).
 - **Em cada publicação**, mudar `VERSION` em `sw.js`.
+- Tipo de letra Barlow Semi Condensed em `fonts/`, sob a licença SIL OFL (`fonts/OFL.txt`).
+- Contexto do produto em `PRODUCT.md`, sistema visual em `DESIGN.md`.

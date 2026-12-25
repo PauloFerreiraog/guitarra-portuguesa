@@ -1,9 +1,10 @@
 // Mudar a versão em cada publicação: é isso que leva os ficheiros novos ao telemóvel.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const PREFIX = 'guitarra-portuguesa-';
 const CACHE = PREFIX + VERSION;
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'music.js',
+  'fonts/barlow-semi-condensed-600.woff2', 'fonts/barlow-semi-condensed-700.woff2',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
 ];
 
