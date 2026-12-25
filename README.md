@@ -1,6 +1,6 @@
 # Guitarra Portuguesa: tríades e tétrades
 
-App web (PWA) para treinar tríades e tétrades na guitarra portuguesa, nas afinações de Lisboa e de Coimbra: com a guitarra na mão, vê o nome, toca o desenho e carrega em "Mostrar" para confirmar; sem guitarra, responde no ecrã. Funciona sem internet depois da primeira visita.
+App web (PWA) para treinar tríades e tétrades na guitarra portuguesa, nas afinações de Lisboa e de Coimbra: com a guitarra na mão, vê o nome, toca o desenho e carrega em "Mostrar" para confirmar; sem guitarra, responde no ecrã. Com internet abre sempre a versão publicada; sem ela, a última que ficou guardada.
 
 - Quatro modos:
   - "Treino livre": sorteia acordes; é o que abre.
@@ -15,5 +15,6 @@ App web (PWA) para treinar tríades e tétrades na guitarra portuguesa, nas afin
 - HTML, CSS e JavaScript simples, sem dependências nem build.
 - Testes: `node --test`
 - Para experimentar, servir a pasta por HTTP (os módulos não abrem a partir de `file://`).
-- **Em cada publicação**, mudar `VERSION` em `sw.js`.
+- Atualizações: o `sw.js` vai primeiro à rede e só serve a cache sem internet ou se a rede demorar mais de 3 s. Os ficheiros de uma abertura são sempre da mesma publicação. A app que volta do segundo plano recarrega sozinha no ecrã de escolha (a meio da prática, só depois de "Terminar").
+- Um ficheiro novo da app tem de entrar em `FILES` no `sw.js`. `VERSION` só muda quando o próprio `sw.js` muda.
 - Contexto do produto em `PRODUCT.md`, sistema visual em `DESIGN.md`.

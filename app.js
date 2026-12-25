@@ -680,9 +680,24 @@ function finish() {
   if ($('play').hidden) return; // um segundo toque não pode recuar para fora da app
   leave();
   if (history.state?.play) history.back();
+  else reloadIfOutdated();
 }
 
-addEventListener('popstate', (e) => (e.state?.play ? enter() : leave()));
+addEventListener('popstate', (e) => {
+  if (e.state?.play) return enter();
+  leave();
+  reloadIfOutdated();
+});
+
+// ---------- Versão nova ----------
+
+let outdated = false; // há uma publicação mais recente do que a desta página
+let prompting = false; // a janela de instalação está aberta
+
+// Só na escolha: a meio da prática fica à espera de "Terminar".
+function reloadIfOutdated() {
+  if (outdated && !prompting && $('play').hidden && !history.state?.play) location.reload();
+}
 
 // Controlos que dependem do número de notas do acorde.
 function fillChordControls() {
@@ -855,11 +870,15 @@ document.addEventListener('click', async (e) => {
   const event = installEvent;
   installEvent = null;
   installDone = true;
+  prompting = true;
   try {
     await event.prompt();
+    await event.userChoice;
   } catch {
     // Sem janela, a app segue como estava.
   }
+  prompting = false;
+  reloadIfOutdated();
 });
 
 // ---------- Eventos ----------
@@ -1023,10 +1042,22 @@ rebuild();
 if (history.state?.play) history.back();
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((registration) => {
+  const ask = (worker, message) => new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = (e) => resolve(e.data);
+    worker.postMessage(message, [channel.port2]);
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(async (registration) => {
+    const running = navigator.serviceWorker.ready.then(({ active }) => ask(active, 'versao'));
     // Uma app instalada pode ficar aberta dias: procurar versão nova ao voltar.
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) registration.update().catch(() => {});
+    document.addEventListener('visibilitychange', async () => {
+      if (document.hidden) return;
+      registration.update().catch(() => {});
+      const mine = await running;
+      const latest = await ask(registration.active, 'procurar');
+      if (!mine || !latest) return;
+      outdated = latest !== mine;
+      reloadIfOutdated();
     });
   });
 }
