@@ -1,4 +1,5 @@
 /* Sistema visual descrito em DESIGN.md. */
+@font-face { font-family: "Barlow SC"; font-weight: 500; font-display: swap; src: url(fonts/barlow-semi-condensed-500.woff2) format("woff2"); }
 @font-face { font-family: "Barlow SC"; font-weight: 600; font-display: swap; src: url(fonts/barlow-semi-condensed-600.woff2) format("woff2"); }
 @font-face { font-family: "Barlow SC"; font-weight: 700; font-display: swap; src: url(fonts/barlow-semi-condensed-700.woff2) format("woff2"); }
 
@@ -31,17 +32,21 @@ body {
   grid-template-areas: "title opts" "tabs tabs" "setup setup" "card card" "main main" "legend legend" "bar bar";
   background: var(--bg);
   color: var(--ink);
-  font: 1rem/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 500 1.05rem/1.35 var(--display);
   -webkit-text-size-adjust: 100%;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
 p { margin: 0; }
 
+/* Uma só família em toda a interface, incluindo listas e as suas opções. */
+button, input, select, option, optgroup, summary { font-family: var(--display); }
+
 button, select, summary {
   min-height: 44px;
   min-width: 44px;
-  font: inherit;
+  font-size: inherit;
+  font-weight: 500;
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line);
@@ -84,11 +89,6 @@ summary { padding: 9px 12px; }
 #options summary { list-style: none; font: 600 1.05rem/1.4 var(--display); }
 #options summary::-webkit-details-marker { display: none; }
 #options[open] summary { background: var(--ink); border-color: var(--ink); color: var(--surface); }
-#options .panel { max-height: 45dvh; overflow-y: auto; }
-body:has(#options[open]) { grid-template-areas: "title ." "opts opts" "tabs tabs" "setup setup" "main main" "legend legend" "bar bar"; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto; }
-body:has(#options[open]) #options { margin: 0 12px 8px; }
-body:has(#options[open]) #options summary { float: right; margin-top: -46px; }
-body:has(#options[open]) #card { display: none; }
 
 .panel { background: var(--surface); border: 1px solid var(--hair); border-radius: 10px; padding: 10px; margin-top: 6px; overscroll-behavior: contain; }
 
@@ -105,13 +105,6 @@ label select { font-size: 1rem; }
 #random summary b { font: 700 1.1rem var(--display); }
 #summary { color: var(--muted); font-size: .9rem; }
 
-/* Com os parâmetros abertos, são eles que ocupam o ecrã. */
-body:has(#random:not([hidden])[open]) { grid-template-rows: auto auto minmax(0, 1fr) 0 auto 0 auto; }
-body:has(#random:not([hidden])[open]) :is(#card, #legend-bar, #board-wrap) { display: none; }
-body:has(#random:not([hidden])[open]) #setup { overflow-y: auto; overscroll-behavior: contain; }
-/* Sem desenhos, o aviso e o botão que resolve ficam à vista por baixo dos parâmetros. */
-body:has(#random:not([hidden])[open]) main { padding-block: 6px; }
-
 .params { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-content: start; gap: 14px 24px; }
 .params section { min-width: 0; }
 h2 { margin: 0 auto 0 0; font: 700 1.2rem var(--display); }
@@ -124,13 +117,16 @@ h2 { margin: 0 auto 0 0; font: 700 1.2rem var(--display); }
 .chips button { min-height: 48px; padding-inline: 2px; }
 .pair { display: flex; gap: 8px; margin-top: 8px; }
 .pair label { flex: 1; }
-/* Com os parâmetros abertos, a barra de baixo só serve para os fechar. */
 #done { display: none; width: 100%; max-width: 640px; min-height: 64px; margin-inline: auto; font-size: 1.6rem; }
-body:has(#random:not([hidden])[open]) #done { display: block; }
-body:has(#random:not([hidden])[open]) .bar .row { display: none; }
 
 /* Acorde atual */
 #card { grid-area: card; min-width: 0; padding: 8px 14px 6px; touch-action: pan-y; }
+/* No D o contador é comprido: tem linha própria, por baixo, sem empurrar o "A seguir". */
+@media (max-width: 999px) and (orientation: portrait) {
+  #card.long-counter { display: flex; flex-direction: column; }
+  .long-counter .chord-line { display: contents; }
+  .long-counter #counter { order: 1; text-align: left; white-space: nowrap; }
+}
 #chord { font: 700 3.1rem/1 var(--display); letter-spacing: -.01em; }
 .chord-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 #detail { flex: none; font: 600 1.35rem/1.25 var(--display); white-space: nowrap; }
@@ -201,7 +197,7 @@ main { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-directi
 
 /* Telemóvel deitado: comandos numa coluna à direita, escala a toda a largura. */
 @media (max-height: 500px) and (orientation: landscape) {
-  body, body:has(#options[open]), body:has(#random:not([hidden])[open]) {
+  body {
     grid-template-columns: minmax(184px, .65fr) minmax(0, 1.35fr) 84px 204px;
     grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas: "tabs setup opts bar" "card card legend bar" "main main main bar";
@@ -218,12 +214,14 @@ main { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-directi
   .zone { flex: none; gap: 2px; }
   .zone button { font-size: .9rem; padding-inline: 4px; }
   .zone output { font-size: .75rem; }
-  #options, body:has(#options[open]) #options { margin: 4px 0 0; align-self: start; }
-  body:has(#options[open]) #options summary { float: none; margin: 0; }
-  #options .panel { position: fixed; z-index: 2; left: 8px; right: 220px; top: 56px; max-height: calc(100dvh - 64px); }
-  body:has(#options[open]) #card { display: block; }
+  #options { margin: 4px 0 0; align-self: start; }
   #card { padding: 2px 10px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: center; }
   #chord { grid-row: span 2; font-size: 2.2rem; }
+  .long-counter #chord { grid-area: 1 / 1; }
+  .long-counter .chord-line { display: contents; }
+  .long-counter #counter { grid-area: 2 / 1; text-align: left; white-space: nowrap; }
+  .long-counter #detail { grid-area: 1 / 2; }
+  .long-counter #next { grid-area: 2 / 2; }
   .chord-line { justify-content: flex-start; }
   #detail { font-size: 1.15rem; }
   #next { font-size: .95rem; }
@@ -232,12 +230,11 @@ main { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-directi
   #legend-bar { padding: 2px 0; justify-content: flex-end; }
   #legend { display: none; }
   .bar { border-top: 0; border-left: 1px solid var(--hair); padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; }
-  .bar .row { flex-direction: column; gap: 6px; }
+  .bar .row { flex-direction: column; gap: 6px; width: 100%; margin: 0; }
   .bar .row + .row { margin-top: 0; flex: 1; }
   #practice { flex: none; flex-direction: column; }
   #practice button { border-radius: 8px 8px 0 0; }
   #practice button + button { border-radius: 0 0 8px 8px; border-left: 1px solid var(--line); border-top: 0; }
-  body:has(#random:not([hidden])[open]) #done { flex: 1; }
   .zone .ico { width: 12px; height: 12px; }
   .zone button { font-size: 0 !important; }
   .zone output { white-space: nowrap; }
@@ -249,8 +246,6 @@ main { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-directi
   .nav #prev { flex: 1; }
   .nav #forward, .nav #reveal { flex: 2.5; min-height: 52px; }
   .nav #prev, .nav #reveal:not([hidden]) ~ #forward { flex: 1; min-height: 44px; }
-  body:has(#random:not([hidden])[open]) { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "tabs tabs tabs bar" "setup setup setup bar" "main main main bar"; }
-  body:has(#random:not([hidden])[open]) #options { display: none; }
 }
 /* Deitado e fechado, o resumo do D cabe numa linha. */
 @media (max-height: 500px) and (orientation: landscape) {
@@ -258,9 +253,30 @@ main { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-directi
   #random:not([open]) #summary { overflow: hidden; text-overflow: ellipsis; }
 }
 
+/* Telemóvel: Opções ou Parâmetros abertos ocupam a zona de conteúdo; em baixo fica só o "Feito". */
+@media (max-width: 999px), (max-height: 500px) {
+  body:is(:has(#options[open]), :has(#random:not([hidden])[open])) :is(#card, #legend-bar, #board-wrap, .bar .row) { display: none; }
+  body:is(:has(#options[open]), :has(#random:not([hidden])[open])) main { padding-block: 6px; }
+  body:is(:has(#options[open]), :has(#random:not([hidden])[open])) #done { display: block; flex: 1; }
+  body:has(#random:not([hidden])[open]) #setup { overflow-y: auto; overscroll-behavior: contain; }
+  body:has(#options[open]) #setup { display: none; }
+  body:has(#options[open]) #options { display: flex; flex-direction: column; min-height: 0; margin: 4px 12px; overflow-y: auto; overscroll-behavior: contain; align-self: stretch; }
+  body:has(#options[open]) #options summary { flex: none; }
+  body:has(#options[open]) #options .panel { flex: none; }
+}
+@media (max-width: 999px) and (orientation: portrait), (max-width: 999px) and (min-height: 501px) {
+  body:has(#random:not([hidden])[open]) { grid-template-rows: auto auto minmax(0, 1fr) 0 auto 0 auto; }
+  body:has(#options[open]) { grid-template-areas: "title title" "tabs tabs" "opts opts" "main main" "bar bar"; grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  body:has(#random:not([hidden])[open]) { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "tabs tabs tabs bar" "setup setup setup bar" "main main main bar"; }
+  body:has(#random:not([hidden])[open]) #options { display: none; }
+  body:has(#options[open]) { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "tabs tabs tabs bar" "opts opts opts bar" "main main main bar"; }
+}
+
 /* PC: comandos à esquerda, acorde e escala à direita. */
 @media (min-width: 1000px) and (min-height: 501px) {
-  body, body:has(#options[open]), body:has(#random:not([hidden])[open]) {
+  body {
     grid-template-columns: 340px minmax(0, 1fr);
     grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
     grid-template-areas: "title card" "tabs card" "setup main" "opts main" "opts legend" "opts bar";
@@ -273,16 +289,10 @@ main { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-directi
   body:has(#random:not([hidden])[open]) #done { display: none; }
   body:has(#random:not([hidden])[open]) .bar .row { display: flex; }
   #setup { padding: 12px 16px 0; }
-  #options, body:has(#options[open]) #options { margin: 16px 16px 16px; min-height: 0; overflow-y: auto; }
-  body:has(#options[open]) #options summary { float: none; margin: 0; }
+  #options { margin: 16px; min-height: 0; overflow-y: auto; }
   #options summary { display: inline-block; }
-  #options .panel { max-height: none; }
   .options-grid { grid-template-columns: 1fr 1fr; }
-  body:has(#options[open]) #card { display: block; }
-  body:has(#random:not([hidden])[open]) #card { display: block; }
-  body:has(#random:not([hidden])[open]) :is(#legend-bar, #board-wrap) { display: flex; }
-  body:has(#random:not([hidden])[open]) main { padding-block: 0; }
-  body:has(#random:not([hidden])[open]) #setup { grid-row: 3 / 7; padding-bottom: 12px; }
+  body:has(#random:not([hidden])[open]) #setup { grid-row: 3 / 7; padding-bottom: 12px; overflow-y: auto; }
   body:has(#random:not([hidden])[open]) #options { display: none; }
   #card { padding: 24px 24px 12px; align-self: end; }
   #chord { font-size: 6rem; }
@@ -292,7 +302,7 @@ main { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-directi
   main { padding: 0 24px; justify-content: center; }
   #legend-bar { padding: 12px 24px; justify-content: flex-start; gap: 24px; }
   .bar { background: none; border: 0; padding: 0 24px 24px; }
-  .bar .row { margin-inline: 0; }
+  .bar .row { max-width: none; }
 }
 
 /* Inversões nas Opções (A, B e C). */

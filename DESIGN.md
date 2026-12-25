@@ -28,7 +28,7 @@ Cada grau tem forma e cor, e leva sempre texto (nota ou intervalo):
 
 ## Letra
 
-Barlow Semi Condensed 600 e 700 (local, OFL) para o nome do acorde, botões, legendas e escala; a letra do sistema para texto corrido e listas. O nome do acorde é o maior elemento depois da escala (3,1 rem no telemóvel, 6 rem no PC).
+Barlow Semi Condensed 500, 600 e 700 (local, OFL) em toda a interface, listas incluídas. O nome do acorde é o maior elemento depois da escala (3,1 rem no telemóvel, 6 rem no PC).
 
 ## Disposição
 

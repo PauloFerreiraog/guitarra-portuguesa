@@ -4,7 +4,7 @@ const PREFIX = 'guitarra-portuguesa-';
 const CACHE = PREFIX + VERSION;
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'music.js',
-  'fonts/barlow-semi-condensed-600.woff2', 'fonts/barlow-semi-condensed-700.woff2',
+  'fonts/barlow-semi-condensed-500.woff2', 'fonts/barlow-semi-condensed-600.woff2', 'fonts/barlow-semi-condensed-700.woff2',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
 ];
 

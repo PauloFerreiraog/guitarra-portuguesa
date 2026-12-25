@@ -106,6 +106,7 @@ function reveal() {
 const MARKED = [3, 5, 7, 9, 12, 15, 17, 19, 21];
 const OPEN_WIDTH = 52; // coluna fixa: nomes das cordas e cordas soltas
 const FOOT = 28; // números dos trastos
+const EDGE = 4; // folga acima da 1.ª corda e abaixo da 6.ª, para as marcas não tocarem na borda
 
 // Forma por grau (a cor não é a única pista): quadrado, círculo, losango, hexágono.
 function mark(tone, x, y, r) {
@@ -121,16 +122,18 @@ function mark(tone, x, y, r) {
 // Medidas em píxeis reais. Só dependem do espaço e das escolhas, nunca do desenho atual:
 // assim o tamanho não muda de acorde para acorde nem denuncia a posição.
 function metrics() {
-  const width = $('board-scroll').clientWidth || 300;
-  const gap = Math.max(26, Math.min(68, ($('board-wrap').clientHeight - FOOT) / 6));
+  const scroller = $('board-scroll');
+  const width = scroller.clientWidth || 300;
+  // clientHeight já desconta a barra de deslize, quando o browser lhe reserva espaço.
+  const gap = Math.max(22, Math.min(68, (scroller.clientHeight - FOOT - 2 * EDGE) / 6));
   const sizes = state.exercise === 'D' ? state.random.types.map(chordSize) : [size()];
   const reach = Math.max(4, ...sizes.map((n) => state.limit[n]));
   const fret = width >= 800 ? (width - 8) / MAX_FRET : Math.min(84, width / Math.max(5.6, reach + 0.3));
   const r = Math.min(fret * 0.49, gap * 0.45, 26);
-  return { gap, fret, r, height: gap * 6 + FOOT, width: fret * MAX_FRET + 8 };
+  return { gap, fret, r, height: gap * 6 + 2 * EDGE + FOOT, width: fret * MAX_FRET + 8 };
 }
 
-const stringY = (s, m) => m.gap * (s - 0.5);
+const stringY = (s, m) => EDGE + m.gap * (s - 0.5);
 const fretX = (f, m) => (f - 0.5) * m.fret; // trasto 0 é desenhado na coluna fixa
 
 // Ordens duplas: 1 a 3 de aço em uníssono; 4 a 6 um bordão de bronze e a corda fina à oitava.
@@ -157,11 +160,11 @@ function drawBoard(step) {
   const group = step?.v?.group ?? ('BD'.includes(state.exercise) ? [] : groups(size())[state.group[size()]]);
   const dim = (s) => group.length > 0 && !group.includes(s);
   const shape = step?.v && !hidden() ? step.v : null;
-  const bottom = m.gap * 6;
+  const bottom = m.gap * 6 + 2 * EDGE;
   let board = '';
   let open = `<rect x="${OPEN_WIDTH - 2}" y="0" width="2" height="${bottom}" fill="#4a3f36"/>`;
   for (const f of MARKED) {
-    for (const y of f === 12 ? [2, 4] : [3]) board += `<circle cx="${fretX(f, m)}" cy="${m.gap * y}" r="${Math.min(9, m.fret * 0.14)}" fill="#e8e2d6" opacity=".22"/>`;
+    for (const y of f === 12 ? [2, 4] : [3]) board += `<circle cx="${fretX(f, m)}" cy="${EDGE + m.gap * y}" r="${Math.min(9, m.fret * 0.14)}" fill="#e8e2d6" opacity=".22"/>`;
   }
   for (let f = 0; f <= MAX_FRET; f++) {
     if (f) board += `<rect x="${f * m.fret - 1.5}" y="0" width="3" height="${bottom}" fill="#b9bfc9" opacity=".75"/>`
@@ -300,6 +303,7 @@ function render() {
     }
   }
   $('root-label').textContent = state.exercise === 'C' ? 'Tom inicial' : 'Tom';
+  $('card').classList.toggle('long-counter', random);
   $('quick').hidden = random;
   $('random').hidden = !random;
   $('limit-field').hidden = random; // no D está nos parâmetros, um por tipo
@@ -567,7 +571,9 @@ document.addEventListener('keydown', (e) => {
 });
 
 // A escala é desenhada à medida do espaço que tem.
-new ResizeObserver(() => { drawBoard(current()); scrollToShape(current()); }).observe($('board-wrap'));
+const resized = new ResizeObserver(() => { drawBoard(current()); scrollToShape(current()); });
+resized.observe($('board-wrap'));
+resized.observe($('board-scroll')); // a barra de deslize também muda o espaço
 
 // Deslizar o dedo no acorde também avança e recua (sempre a par dos botões).
 let touch = null;
@@ -581,11 +587,15 @@ $('card').addEventListener('pointerup', (e) => {
   if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy) && !button.disabled) move(dx < 0 ? 1 : -1);
 });
 
-onClick('done', () => { $('random').open = false; });
-// No PC há espaço para as opções ficarem à vista.
+// No telemóvel só há lugar para um painel de cada vez.
+const PANELS = ['options', 'random'];
 const desktop = matchMedia('(min-width: 1000px) and (min-height: 501px)');
-$('options').open = desktop.matches;
-desktop.addEventListener('change', (e) => { $('options').open = e.matches; });
+for (const id of PANELS) {
+  $(id).addEventListener('toggle', () => {
+    if ($(id).open && !desktop.matches) for (const other of PANELS) if (other !== id) $(other).open = false;
+  });
+}
+onClick('done', () => { for (const id of PANELS) $(id).open = false; });
 
 $('type').innerHTML = [[3, 'Tríades'], [4, 'Tétrades']]
   .map(([n, label]) => `<optgroup label="${label}">${Object.entries(CHORDS)
