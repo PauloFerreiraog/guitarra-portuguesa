@@ -5,7 +5,6 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const INVERSIONS = ['Fundamental', '1.ª inversão', '2.ª inversão', '3.ª inversão'];
-const DEGREES = ['Fundamental', '3.ª', '5.ª', '7.ª'];
 
 const state = {
   exercise: 'A', practice: 'ver', root: 0, type: 'maj', tuning: 'lisboa',
@@ -104,7 +103,7 @@ function reveal() {
 // ---------- Desenho ----------
 
 const MARKED = [3, 5, 7, 9, 12, 15, 17, 19, 21];
-const OPEN_WIDTH = 52; // coluna fixa: nomes das cordas e cordas soltas
+const OPEN_WIDTH = 42; // coluna fixa: nomes das cordas e cordas soltas
 const FOOT = 28; // números dos trastos
 const EDGE = 4; // folga acima da 1.ª corda e abaixo da 6.ª, para as marcas não tocarem na borda
 
@@ -125,10 +124,13 @@ function metrics() {
   const scroller = $('board-scroll');
   const width = scroller.clientWidth || 300;
   // clientHeight já desconta a barra de deslize, quando o browser lhe reserva espaço.
-  const gap = Math.max(22, Math.min(76, (scroller.clientHeight - FOOT - 2 * EDGE) / 6));
+  const gap = Math.max(22, Math.min(56, (scroller.clientHeight - FOOT - 2 * EDGE) / 6));
+  // Deitado cabe o máximo de trastos (o braço inteiro, se der); em pé as marcas são maiores.
+  // Nunca tão grandes que o desenho mais aberto não caiba no ecrã.
   const sizes = state.exercise === 'D' ? state.random.types.map(chordSize) : [size()];
   const reach = Math.max(4, ...sizes.map((n) => state.limit[n]));
-  const fret = width >= 800 ? (width - 8) / MAX_FRET : Math.min(84, width / Math.max(5.6, reach + 0.3));
+  const smallest = innerWidth > innerHeight ? 34 : Math.min(44, width / (reach + 0.3));
+  const fret = Math.max(smallest, Math.min(72, (width - 8) / MAX_FRET));
   const r = Math.min(fret * 0.49, gap * 0.45, 26);
   return { gap, fret, r, height: gap * 6 + 2 * EDGE + FOOT, width: fret * MAX_FRET + 8 };
 }
@@ -140,8 +142,8 @@ const fretX = (f, m) => (f - 0.5) * m.fret; // trasto 0 é desenhado na coluna f
 function course(s, x1, x2, m, dim) {
   const y = stringY(s, m);
   const wires = s >= 4
-    ? [[-3, 1.4 + (s - 3) * 0.7, '#d8a755'], [3, 1, '#e3e7ee']]
-    : [[-2.5, 0.8 + s * 0.2, '#e3e7ee'], [2.5, 0.8 + s * 0.2, '#e3e7ee']];
+    ? [[-2.5, 1 + (s - 3) * 0.5, '#555'], [2.5, 0.8, '#999']]
+    : [[-2, 0.8, '#777'], [2, 0.8, '#777']];
   return wires.map(([offset, w, color]) =>
     `<line x1="${x1}" x2="${x2}" y1="${y + offset}" y2="${y + offset}" stroke="${color}" stroke-width="${w}" opacity="${dim ? 0.25 : 0.95}"/>`).join('');
 }
@@ -162,26 +164,26 @@ function drawBoard(step) {
   const shape = step?.v && !hidden() ? step.v : null;
   const bottom = m.gap * 6 + 2 * EDGE;
   let board = '';
-  let open = `<rect x="${OPEN_WIDTH - 2}" y="0" width="2" height="${bottom}" fill="#4a3f36"/>`;
+  let open = '';
   for (const f of MARKED) {
-    for (const y of f === 12 ? [2, 4] : [3]) board += `<circle cx="${fretX(f, m)}" cy="${EDGE + m.gap * y}" r="${Math.min(9, m.fret * 0.14)}" fill="#e8e2d6" opacity=".22"/>`;
+    for (const y of f === 12 ? [2, 4] : [3]) board += `<circle cx="${fretX(f, m)}" cy="${EDGE + m.gap * y}" r="${Math.min(9, m.fret * 0.14)}" fill="#e3e3e3"/>`;
   }
   for (let f = 0; f <= MAX_FRET; f++) {
-    if (f) board += `<rect x="${f * m.fret - 1.5}" y="0" width="3" height="${bottom}" fill="#b9bfc9" opacity=".75"/>`
-      + `<text class="number${MARKED.includes(f) ? ' marked' : ''}" x="${fretX(f, m)}" y="${bottom + FOOT / 2}">${f}</text>`;
+    if (f) board += `<rect x="${f * m.fret - 1}" y="${stringY(1, m)}" width="2" height="${m.gap * 5}" fill="#bbb"/>`;
+    // Só os trastos marcados levam número.
+    if (MARKED.includes(f)) board += `<text class="number" x="${fretX(f, m)}" y="${bottom + FOOT / 2}">${f}</text>`;
   }
   open += `<text class="number" x="${OPEN_WIDTH / 2 - 2}" y="${bottom + FOOT / 2}">0</text>`;
-  board += `<rect x="0" y="0" width="5" height="${bottom}" fill="#f1ead9"/>`;
+  board += `<rect x="0" y="${stringY(1, m)}" width="4" height="${m.gap * 5}" fill="#333"/>`;
   for (let s = 1; s <= 6; s++) {
     const y = stringY(s, m);
     board += course(s, 0, m.width, m, dim(s));
-    open += course(s, 0, OPEN_WIDTH - 5, m, true);
     const i = shape ? shape.group.indexOf(s) : -1;
     if (i >= 0 && shape.frets[i] === 0) {
       open += dot(step, i, OPEN_WIDTH / 2 - 2, y, { ...m, r: Math.min(m.r, 20) });
     } else {
-      open += `<g opacity="${dim(s) ? 0.65 : 1}"><rect x="6" y="${y - 12}" width="34" height="24" rx="5" fill="#0c0908"/>`
-        + `<text class="string-name" x="23" y="${y + 1}">${openName(TUNINGS[state.tuning][s - 1] % 12)}</text></g>`;
+      open += `<g opacity="${dim(s) ? 0.65 : 1}"><rect x="3" y="${y - 11}" width="32" height="22" fill="none"/>`
+        + `<text class="string-name" x="19" y="${y + 1}">${openName(TUNINGS[state.tuning][s - 1] % 12)}</text></g>`;
     }
   }
   if (shape) {
@@ -279,6 +281,7 @@ function renderChoose() {
   const random = state.exercise === 'D';
   press('exercises', state.exercise);
   press('practice', state.practice);
+  press('dots', state.dots);
   $('root-label').textContent = state.exercise === 'C' ? 'Tom inicial' : 'Tom';
   $('quick').hidden = random;
   $('options').hidden = random;
@@ -318,20 +321,14 @@ function renderPlay() {
   const next = count > (random ? 1 : 0) ? steps[(index + 1) % steps.length] : null;
 
   $('chord').textContent = chordName(step);
-  $('counter').textContent = random ? `Acorde ${index + 1} · ${count} ${count === 1 ? 'desenho' : 'desenhos'}`
-    : `${index + 1} / ${count}`;
-  $('detail').textContent = step.v ? `${INVERSIONS[step.v.inv]} · ${stringsText(step.v.group)}` : 'Sem desenho nesta abertura';
+  // As cordas só se escrevem quando o desenho não as mostra.
+  $('detail').textContent = !step.v ? 'Sem desenho nesta abertura'
+    : INVERSIONS[step.v.inv] + (hidden() ? ` · ${stringsText(step.v.group)}` : '');
   $('next').textContent = nextText(step, next);
 
   $('board').setAttribute('aria-label', step.v && !hidden()
     ? step.v.frets.map((f, i) => `corda ${step.v.group[i]}, trasto ${f}`).join('; ')
     : 'Desenho escondido');
-
-  $('legend').innerHTML = CHORDS[step.type].intervals
-    .map((interval, i) => `<li><svg viewBox="0 0 24 24" aria-hidden="true">${mark(i, 12, 12, 9)}</svg>${DEGREES[i]} (${INTERVAL_NAMES[interval]})</li>`)
-    .join('');
-  press('dots', state.dots);
-  $('card').classList.toggle('long-counter', random);
 
   $('reveal').hidden = state.practice !== 'adivinhar' || revealed || !step.v;
   $('listen').disabled = !step.v;

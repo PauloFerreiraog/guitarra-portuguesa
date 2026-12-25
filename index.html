@@ -5,24 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Guitarra Portuguesa: tríades e tétrades</title>
   <meta name="description" content="Treino de tríades e tétrades na guitarra portuguesa.">
-  <meta name="theme-color" content="#e9edf3">
+  <meta name="theme-color" content="#f8f8f8">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="preload" href="fonts/barlow-semi-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <div id="choose" class="screen">
-    <div class="choose-body">
-      <h1>Guitarra Portuguesa <span>tríades e tétrades</span></h1>
+    <header class="topbar"><h1>Guitarra Portuguesa <span>tríades e tétrades</span></h1></header>
 
+    <div class="choose-body">
       <div id="exercises" role="group" aria-label="Exercício">
-        <button type="button" data-value="A"><b>A</b><strong>Pela escala</strong><span>Um acorde, de posição em posição.</span></button>
-        <button type="button" data-value="B"><b>B</b><strong>Pelas cordas</strong><span>Um acorde, de cordas em cordas.</span></button>
-        <button type="button" data-value="C"><b>C</b><strong>Ciclo</strong><span>Os 12 tons, por quartas ou quintas.</span></button>
-        <button type="button" data-value="D"><b>D</b><strong>Aleatório</strong><span>Acordes ao acaso, dentro do que escolheres.</span></button>
+        <button type="button" data-value="A">Escala</button>
+        <button type="button" data-value="B">Cordas</button>
+        <button type="button" data-value="C">Ciclo</button>
+        <button type="button" data-value="D">Aleatório</button>
       </div>
 
       <div id="settings">
@@ -117,20 +116,27 @@
           <button type="button" data-value="adivinhar">Adivinhar</button>
         </div>
 
-        <div class="fields secondary">
-          <label>Afinação
-            <select id="tuning">
-              <option value="lisboa">Lisboa</option>
-              <option value="coimbra">Coimbra</option>
-            </select>
-          </label>
-          <label>Nomes das notas
-            <select id="names">
-              <option value="solfejo">Dó Ré Mi</option>
-              <option value="letras">C D E</option>
-            </select>
-          </label>
-        </div>
+        <details>
+          <summary>Definições</summary>
+          <div class="fields">
+            <label>Afinação
+              <select id="tuning">
+                <option value="lisboa">Lisboa</option>
+                <option value="coimbra">Coimbra</option>
+              </select>
+            </label>
+            <label>Nomes das notas
+              <select id="names">
+                <option value="solfejo">Dó Ré Mi</option>
+                <option value="letras">C D E</option>
+              </select>
+            </label>
+            <div id="dots" class="segmented" role="group" aria-label="Texto nas marcas">
+              <button type="button" data-value="nota">Notas</button>
+              <button type="button" data-value="intervalo">Intervalos</button>
+            </div>
+          </div>
+        </details>
       </div>
     </div>
 
@@ -145,41 +151,25 @@
   </div>
 
   <div id="play" class="screen" hidden>
-    <div class="tools">
-      <button type="button" id="exit"><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.4 1 6 4.6 9.6 1 11 2.4 7.4 6 11 9.6 9.6 11 6 7.4 2.4 11 1 9.6 4.6 6 1 2.4z"/></svg> Terminar</button>
-      <button type="button" id="listen">Ouvir</button>
-    </div>
+    <section id="card" aria-label="Acorde atual" tabindex="-1">
+      <p id="chord" aria-live="polite"></p>
+      <p id="detail"></p>
+      <p id="next"></p>
+    </section>
 
-    <div class="stage">
-      <section id="card" aria-label="Acorde atual" tabindex="-1">
-        <p id="chord" aria-live="polite"></p>
-        <div class="chord-line">
-          <p id="detail"></p>
-          <p id="counter"></p>
-        </div>
-        <p id="next"></p>
-      </section>
-
-      <main>
-        <div id="board-wrap">
-          <svg id="open" aria-hidden="true"></svg>
-          <div id="board-scroll" tabindex="0" role="region" aria-label="Escala">
-            <svg id="board" role="img"></svg>
-          </div>
-        </div>
-      </main>
-
-      <div id="legend-bar">
-        <ul id="legend" aria-label="Significado das marcas"></ul>
-        <div id="dots" class="segmented" role="group" aria-label="Texto nas marcas">
-          <button type="button" data-value="nota">Notas</button>
-          <button type="button" data-value="intervalo">Intervalos</button>
+    <main>
+      <div id="board-wrap">
+        <svg id="open" aria-hidden="true"></svg>
+        <div id="board-scroll" tabindex="0" role="region" aria-label="Escala">
+          <svg id="board" role="img"></svg>
         </div>
       </div>
-    </div>
+    </main>
 
     <footer class="nav">
-      <button type="button" id="prev" aria-label="Anterior"><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10 1v10L2 6z"/></svg><span>Anterior</span></button>
+      <button type="button" id="exit" aria-label="Terminar"><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.4 1 6 4.6 9.6 1 11 2.4 7.4 6 11 9.6 9.6 11 6 7.4 2.4 11 1 9.6 4.6 6 1 2.4z"/></svg></button>
+      <button type="button" id="listen">Ouvir</button>
+      <button type="button" id="prev" aria-label="Anterior"><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10 1v10L2 6z"/></svg></button>
       <button type="button" id="reveal" class="primary">Mostrar</button>
       <button type="button" id="forward" class="primary" aria-label="Seguinte"><span>Seguinte</span><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1v10l8-5z"/></svg></button>
     </footer>
