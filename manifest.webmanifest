@@ -2,7 +2,7 @@
   "name": "Guitarra Portuguesa: tríades e tétrades",
   "short_name": "Tríades",
   "lang": "pt-PT",
-  "description": "Treino de tríades e tétrades na guitarra portuguesa, afinações de Lisboa e de Coimbra: vê o nome do acorde, toca o desenho e confirma na escala. Funciona sem internet.",
+  "description": "Treino de tríades e tétrades na guitarra portuguesa, afinações de Lisboa e de Coimbra: toca os acordes e, sem guitarra, reconhece notas e acordes na escala. Funciona sem internet.",
   "id": "guitarra-portuguesa/",
   "start_url": "./",
   "scope": "./",

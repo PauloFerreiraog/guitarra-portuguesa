@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   CHORDS, ROOTS, TUNINGS, MAX_FRET, DEFAULT_ZONE, lacking, sequenceFix, groups, chordSize, spell, noteName, span,
   voicings, sequenceC, randomPool, randomStep, randomFix,
+  STRINGS, pitchNames, noteAt, noteCells, noteStep, noteFix, isAnswer, answersFor, wrongFields, renamed,
 } from './music.js';
 
 const C = 0;
@@ -279,4 +280,119 @@ test('treino livre: até ao 12 a correção de uma zona sem desenhos alarga a zo
   const p = { ...params, roots: [C], types: ['maj'], groups: ['321'], inversions: [1], ...DEFAULT_ZONE };
   assert.equal(randomPool(p).length, 0); // Dó maior, 1.ª inversão nas 3-2-1: só em 12-10-13
   assert.equal(randomFix(p).cause, 'zone');
+});
+
+// ---------- Notas e Acordes ----------
+
+test('nome de cada casa nas duas afinações', () => {
+  const open = { lisboa: ['Si', 'Lá', 'Mi', 'Si', 'Lá', 'Ré'], coimbra: ['Lá', 'Sol', 'Ré', 'Lá', 'Sol', 'Dó'] };
+  const chromatic = ['Dó', 'Dó♯/Ré♭', 'Ré', 'Ré♯/Mi♭', 'Mi', 'Fá', 'Fá♯/Sol♭', 'Sol', 'Sol♯/Lá♭', 'Lá', 'Lá♯/Si♭', 'Si'];
+  for (const tuning of Object.keys(TUNINGS)) {
+    for (const string of STRINGS) {
+      const start = chromatic.indexOf(open[tuning][string - 1]);
+      for (let fret = 0; fret <= MAX_FRET; fret++) {
+        assert.equal(pitchNames(noteAt(tuning, string, fret)).join('/'), chromatic[(start + fret) % 12]);
+      }
+    }
+  }
+  assert.deepEqual(pitchNames(6, 'letras'), ['F♯', 'G♭']);
+});
+
+test('todas as casas de uma nota', () => {
+  const all = { tuning: 'lisboa', strings: STRINGS, from: 0, to: 12 };
+  const where = (params, pc) => noteStep(params, 'onde', null, () => 0).cells.length
+    && noteCells(params).filter((c) => c.pc === pc).map((c) => `${c.string}:${c.fret}`);
+  assert.deepEqual(where(all, 6), ['1:7', '2:9', '3:2', '4:7', '5:9', '6:4']);
+  // Corda solta só conta se o "Do trasto" for 0; o 12 repete-a.
+  assert.deepEqual(where(all, 11).filter((c) => c.startsWith('1:')), ['1:0', '1:12']);
+  assert.deepEqual(where({ ...all, from: 1 }, 11).filter((c) => c.startsWith('1:')), ['1:12']);
+  for (let pc = 0; pc < 12; pc++) {
+    for (const tuning of Object.keys(TUNINGS)) {
+      const found = noteCells({ ...all, tuning, to: MAX_FRET }).filter((c) => c.pc === pc);
+      const expected = STRINGS.flatMap((s) => Array.from({ length: MAX_FRET + 1 }, (_, f) => f)
+        .filter((f) => (TUNINGS[tuning][s - 1] + f) % 12 === pc).map((f) => `${s}:${f}`));
+      assert.deepEqual(found.map((c) => `${c.string}:${c.fret}`), expected);
+    }
+  }
+  assert.ok(noteCells({ ...all, naturals: true }).every((c) => pitchNames(c.pc).length === 1));
+  assert.ok(noteCells({ ...all, strings: [3] }).every((c) => c.string === 3));
+});
+
+test('correção do acorde para todos os tipos e inversões', () => {
+  for (const tuning of Object.keys(TUNINGS)) {
+    for (const [type, { intervals }] of Object.entries(CHORDS)) {
+      for (let root = 0; root < 12; root++) {
+        for (const group of groups(intervals.length)) {
+          for (const v of voicings({ root, type, group, tuning })) {
+            assert.ok(isAnswer(v, { root, type, inv: v.inv }));
+            assert.ok(!isAnswer(v, { root: (root + 1) % 12, type, inv: v.inv }));
+            assert.ok(!isAnswer(v, { root, type, inv: (v.inv + 1) % intervals.length }));
+            for (const other of Object.keys(CHORDS)) {
+              if (other !== type) assert.ok(!isAnswer(v, { root, type: other, inv: v.inv }), `${type} aceite como ${other}`);
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
+test('equivalências: só a aumentada (3 nomes) e a dim7 (4 nomes)', () => {
+  const expected = { aug: 3, dim7: 4 };
+  for (const tuning of Object.keys(TUNINGS)) {
+    for (const [type, { intervals }] of Object.entries(CHORDS)) {
+      for (let root = 0; root < 12; root++) {
+        for (const group of groups(intervals.length)) {
+          for (const v of voicings({ root, type, group, tuning })) {
+            const answers = answersFor(v);
+            assert.equal(answers.length, expected[type] ?? 1, `${type} ${root} ${group} ${v.inv}`);
+            assert.ok(answers.every((a) => a.type === type));
+            assert.equal(new Set(answers.map((a) => a.root)).size, answers.length);
+            assert.equal(new Set(answers.map((a) => a.inv)).size, answers.length);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('campos errados: comparados com o nome certo mais parecido entre os que se podem escolher', () => {
+  const options = { root: ROOTS.map((_, i) => i), type: Object.keys(CHORDS), inv: [0, 1, 2] };
+  const v = voicings({ root: 0, type: 'aug', group: [3, 2, 1], inversions: [0] })[0];
+  assert.deepEqual(wrongFields(v, { root: 4, type: 'aug', inv: 2 }, options), []);
+  assert.deepEqual(wrongFields(v, { root: 4, type: 'aug', inv: 0 }, options), ['inv']);
+  assert.deepEqual(wrongFields(v, { root: 4, type: 'maj', inv: 2 }, options), ['type']);
+  // Só a inversão fundamental escolhida: Mi já não serve.
+  assert.deepEqual(wrongFields(v, { root: 4, type: 'aug', inv: 0 }, { ...options, inv: [0] }), ['root']);
+  const shown = renamed({ group: [3, 2, 1], v }, { root: 4, type: 'aug', inv: 2 });
+  assert.deepEqual(shown.v.tones, [2, 0, 1]);
+});
+
+test('sem repetição seguida', () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const params = { tuning: 'lisboa', strings: [1, 4], from: 0, to: 2 };
+  let previous = null;
+  for (let i = 0; i < 500; i++) {
+    const next = noteStep(params, 'nome', previous, random);
+    if (previous) assert.notEqual(`${next.string}:${next.fret}`, `${previous.string}:${previous.fret}`);
+    previous = next;
+  }
+  previous = null;
+  for (let i = 0; i < 500; i++) {
+    const next = noteStep(params, 'onde', previous, random);
+    if (previous) assert.notEqual(next.pc, previous.pc);
+    previous = next;
+  }
+  // Só há uma casa: repete-se.
+  const one = { ...params, strings: [1], from: 3, to: 3 };
+  assert.ok(noteStep(one, 'nome', noteStep(one, 'nome', null, random), random));
+});
+
+test('Notas sem casas: diz a causa', () => {
+  const params = { tuning: 'lisboa', strings: [2], from: 1, to: 1, naturals: true };
+  assert.equal(noteFix(params).cause, 'zone');
+  assert.equal(noteStep(params, 'nome', null, Math.random), null);
+  assert.equal(noteFix({ ...params, strings: [] }).cause, 'strings');
+  assert.equal(noteFix({ ...params, naturals: false }), null);
 });

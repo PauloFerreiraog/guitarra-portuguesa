@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Um só músico que treina guitarra portuguesa sozinho, com o instrumento nas mãos e o telemóvel numa estante ou mesa, a 50-80 cm dos olhos; às vezes no PC.
+Um só músico que treina guitarra portuguesa sozinho, com o instrumento nas mãos e o telemóvel numa estante ou mesa, a 50-80 cm dos olhos; às vezes no PC. Também sem guitarra (no autocarro), com o telemóvel na mão e o polegar.
 
 ## Product Purpose
 
@@ -16,17 +16,18 @@ Treinar tríades e tétrades nas afinações de Lisboa e de Coimbra. Sucesso: re
 
 ## Positioning
 
-Desenhos calculados para as seis ordens da guitarra portuguesa, com dois modos: "Treino livre", que sorteia acordes dentro dos parâmetros escolhidos (é o que abre), e "Ciclo de quintas".
+Desenhos calculados para as seis ordens da guitarra portuguesa, com quatro modos: "Treino livre", que sorteia acordes dentro dos parâmetros escolhidos (é o que abre), "Ciclo de quintas", "Notas" e "Acordes".
 
 ## Operating Context
 
-Mãos ocupadas com o instrumento. Telemóvel em pé ou deitado, ou ecrã de PC.
+Em "Treino livre" e "Ciclo de quintas", mãos ocupadas com o instrumento; em "Notas" e "Acordes", sem instrumento, responde-se no ecrã. Telemóvel em pé ou deitado, ou ecrã de PC.
 
 ## Capabilities and Constraints
 
 - Dois ecrãs: escolher o modo e os parâmetros; praticar, sem opções à vista.
-- Uma só forma de praticar: o desenho começa escondido (nome, inversão e cordas à vista), "Mostrar" revela-o. Há também "Ouvir".
-- Por defeito só entram desenhos com todos os trastos entre 0 e 12. "Do trasto" e "Ao trasto" (0 a 22) mudam a zona, a mesma nos dois modos.
+- Para tocar ("Treino livre", "Ciclo de quintas"): o desenho começa escondido (nome, inversão e cordas à vista), "Mostrar" revela-o. Há também "Ouvir".
+- Para responder ("Notas", "Acordes"): a app corrige; errada, tenta-se outra vez ou "Mostrar". Conta as certas à primeira na sessão. "Ouvir" só depois de responder, e nada no ecrã nem para leitores de ecrã diz a resposta antes.
+- Por defeito só entram desenhos com todos os trastos entre 0 e 12. "Do trasto" e "Ao trasto" (0 a 22) mudam a zona, a mesma nos quatro modos.
 - Português de Portugal.
 - Sem contas, sem dados guardados, sem dependências nem build. Funciona sem internet (PWA), com caminhos relativos.
 - Sem metrónomo.

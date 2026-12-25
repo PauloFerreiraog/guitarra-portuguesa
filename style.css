@@ -60,8 +60,18 @@ h1 span { font-size: .9rem; font-style: normal; color: var(--muted); }
 
 /* Separadores dos modos. */
 #exercises { display: flex; position: sticky; top: 0; z-index: 1; background: #fff; border-bottom: 1px solid var(--hair); padding-top: 8px; }
-#exercises button { flex: 1; padding-inline: 4px; color: var(--link); background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 4px 4px 0 0; margin-bottom: -1px; }
+#exercises button { flex: 1; padding-inline: 4px; white-space: nowrap; color: var(--link); background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 4px 4px 0 0; margin-bottom: -1px; }
 #exercises [aria-pressed="true"] { color: var(--ink); background: #fff; border-color: var(--hair); border-bottom: 1px solid #fff; }
+
+/* Quatro modos não cabem numa linha em ecrãs estreitos: 2 por 2. */
+@media (max-width: 519px) {
+  #exercises { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding-bottom: 8px; }
+  #exercises button { margin: 0; border: 1px solid var(--hair); border-radius: 4px; }
+  #exercises [aria-pressed="true"], #exercises [aria-pressed="true"]:hover:not(:disabled) { background: var(--on); border: 1px solid var(--go); color: var(--on-ink); }
+}
+
+#notes { display: flex; flex-direction: column; gap: 14px; }
+#p-strings .chips { grid-template-columns: repeat(3, 1fr); }
 
 #settings { min-width: 0; display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
 label { display: flex; flex-direction: column; gap: 2px; font-size: .85rem; font-weight: 700; min-width: 0; }
@@ -133,6 +143,58 @@ main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: colu
 /* Antes de mostrar, o principal é "Mostrar" e saltar fica pequeno. */
 .nav #reveal:not([hidden]) ~ #forward { flex: none; background: #fff; color: var(--ink); border-color: var(--line); }
 .nav #reveal:not([hidden]) ~ #forward span { display: none; }
+
+/* ---------- Notas e Acordes: a pergunta, a escala e as respostas ---------- */
+#play:not([data-mode=""]) #card { display: grid; grid-template-columns: 1fr auto; align-content: start; }
+#play:not([data-mode=""]) #chord { font-size: 1.45rem; }
+#play:not([data-mode=""]) #detail { grid-column: 1 / -1; min-height: 1.4em; font-weight: 700; }
+#play:not([data-mode=""]) #next { grid-column: 1 / -1; margin: 0; min-height: 1.4em; white-space: normal; line-height: 1.25; }
+#play:not([data-mode="acordes"]) #next { display: none; }
+#score { grid-area: 1 / 2; font-size: .85rem; color: var(--muted); white-space: nowrap; }
+
+#answers { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 640px; margin-inline: auto; padding: 4px 8px 8px; }
+#answers [role="group"] { display: grid; gap: 4px; }
+#answers button { position: relative; padding: 2px; line-height: 1.2; }
+#answers button[aria-disabled="true"] { cursor: default; }
+/* Certo e errado com sinal, não só com cor. */
+#answers .right::after, #answers .wrong::after { position: absolute; top: 0; right: 3px; font-size: .75rem; font-weight: 700; }
+#answers .right::after { content: "✓"; }
+#answers .wrong, #answers .wrong:hover:not(:disabled) { background: #fbe9e7; border: 2px dashed #a3261b; color: #7c1c14; }
+#answers .wrong::after { content: "✗"; }
+#answers .right, #answers .right:hover:not(:disabled) { border-width: 2px; }
+.answer-note { grid-template-columns: repeat(4, 1fr); }
+.answer-root { grid-template-columns: repeat(6, 1fr); }
+#answers .answer-root button { min-width: 0; }
+.answer-type { grid-template-columns: repeat(3, 1fr); }
+.answer-inv { grid-template-columns: 1.3fr 1fr 1fr 1fr; }
+.answer-inv:has(> :nth-child(2):last-child) { grid-template-columns: 1fr 1fr; }
+
+#board-wrap .blank circle { fill: #333; }
+#board-wrap .dot.miss circle { fill: #fff; stroke: #a3261b; stroke-width: 2.5; stroke-dasharray: 4 2; }
+#board-wrap .miss path { stroke: #a3261b; stroke-width: 3.5; stroke-linecap: round; }
+#board-wrap .outside { fill: #f0f0f0; }
+#board-wrap .cell { fill: transparent; cursor: pointer; }
+#board-wrap .cell:focus-visible { stroke: var(--link); stroke-width: 3; outline: none; }
+
+/* Telemóvel deitado: a escala à esquerda, a pergunta e as respostas ao lado. */
+@media (max-height: 500px) and (orientation: landscape) {
+  #play:not([data-mode=""]) { display: grid; grid-template: "board card" auto "board answers" minmax(0, 1fr) "board nav" auto / minmax(0, 1fr) 280px; }
+  #play[data-mode="acordes"] { grid-template: "board card" auto "board answers" minmax(0, 1fr) "nav answers" auto / minmax(0, 1fr) 370px; }
+  #play:not([data-mode=""]) main { grid-area: board; padding-block: 2px; }
+  #play:not([data-mode=""]) #card { grid-area: card; padding: 4px 8px; }
+  #play:not([data-mode=""]) #chord { font-size: 1.2rem; }
+  #play:not([data-mode=""]) #detail { font-size: .95rem; }
+  #play:not([data-mode=""]) #next { font-size: .8rem; }
+  #play:not([data-mode=""]) .nav { grid-area: nav; align-self: end; gap: 4px; padding-inline: 6px; }
+  #play:not([data-mode=""]) .nav button { padding-inline: 6px; }
+  #play:not([data-mode=""]) #listen { min-width: 56px; }
+  #play:not([data-mode=""]) .nav :is(#reveal, #forward) { font-size: 1rem; }
+  #play[data-mode="onde"] #detail { min-height: 4.2em; }
+  #answers { grid-area: answers; min-height: 0; overflow-y: auto; padding: 0 8px 4px; gap: 4px; }
+  .answer-note { grid-template-columns: repeat(3, 1fr); }
+  .answer-type { grid-template-columns: 1fr 1fr 1fr 1.3fr 1fr; }
+  #answers .answer-type button { font-size: .8rem; min-width: 0; }
+}
 
 @media (max-height: 500px) {
   .topbar { display: none; }

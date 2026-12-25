@@ -218,3 +218,93 @@ export function randomFix(params) {
   if (works(wider)) return { cause: 'inversions', patch: wider };
   return { cause: 'groups', patch: { ...wider, groups: allGroups } };
 }
+
+// ---------- Exercícios de resposta no ecrã: "Notas" e "Acordes" ----------
+
+export const STRINGS = [1, 2, 3, 4, 5, 6];
+export const isNatural = (pc) => NATURAL_PC.includes(pc);
+
+// Nome de uma nota fora de um acorde: um só se for natural, os dois ([sustenido, bemol]) se for alterada.
+export function pitchNames(pc, style) {
+  const name = (natural, acc) => noteName({ letter: NATURAL_PC.indexOf(natural), acc }, style);
+  return isNatural(pc) ? [name(pc, 0)] : [name(mod12(pc - 1), 1), name(mod12(pc + 1), -1)];
+}
+
+export const noteAt = (tuning, string, fret) => mod12(TUNINGS[tuning][string - 1] + fret);
+
+// As casas que entram no treino (trasto 0 = corda solta).
+export function noteCells({ tuning, strings, from, to, naturals = false }) {
+  const list = [];
+  for (const string of strings) {
+    for (let fret = from; fret <= to; fret++) {
+      const pc = noteAt(tuning, string, fret);
+      if (!naturals || isNatural(pc)) list.push({ string, fret, pc });
+    }
+  }
+  return list;
+}
+
+// Sorteia sem repetir o anterior, havendo alternativa.
+function pickOther(list, previous, key, random) {
+  const others = previous === null ? list : list.filter((item) => key(item) !== key(previous));
+  const from = others.length ? others : list;
+  return from[Math.floor(random() * from.length)];
+}
+
+/**
+ * Pergunta seguinte do modo Notas. ask 'nome': uma casa { string, fret, pc }, nunca a anterior.
+ * ask 'onde': { pc, cells } com todas as casas dessa nota, nunca a nota anterior. null se não houver casas.
+ */
+export function noteStep(params, ask, previous, random) {
+  const cells = noteCells(params);
+  if (!cells.length) return null;
+  if (ask === 'nome') return pickOther(cells, previous, (c) => `${c.string}:${c.fret}`, random);
+  const pc = pickOther([...new Set(cells.map((c) => c.pc))], previous?.pc ?? null, (n) => n, random);
+  return { pc, cells: cells.filter((c) => c.pc === pc) };
+}
+
+export function noteFix(params) {
+  if (!params.strings.length) return { cause: 'strings', patch: { strings: [...STRINGS] } };
+  if (!noteCells(params).length) return { cause: 'zone', patch: { from: 0, to: MAX_FRET } };
+  return null;
+}
+
+// O desenho v pode chamar-se assim? As notas, do grave para o agudo, têm de ser as dessa inversão.
+export function isAnswer(v, { root, type, inv }) {
+  const { intervals } = CHORDS[type];
+  return intervals.length === v.midis.length && inv < intervals.length
+    && v.midis.every((midi, i) => mod12(midi) === mod12(root + intervals[(inv + i) % intervals.length]));
+}
+
+// Todos os nomes certos de um desenho. Mais de um só nos acordes simétricos (aumentada e dim7).
+export function answersFor(v) {
+  const list = [];
+  for (let root = 0; root < 12; root++) {
+    for (const type of Object.keys(CHORDS)) {
+      for (let inv = 0; inv < chordSize(type); inv++) {
+        if (isAnswer(v, { root, type, inv })) list.push({ root, type, inv });
+      }
+    }
+  }
+  return list;
+}
+
+/**
+ * Os campos errados de uma resposta, comparando com o nome certo mais parecido entre os que se
+ * podem escolher (options: { root: [], type: [], inv: [] }). [] se a resposta estiver certa.
+ */
+export function wrongFields(v, guess, options) {
+  if (isAnswer(v, guess)) return [];
+  const fields = ['root', 'type', 'inv'];
+  const differences = answersFor(v)
+    .filter((a) => fields.every((f) => options[f].includes(a[f])))
+    .map((a) => fields.filter((f) => a[f] !== guess[f]));
+  // Em empate fica a fundamental que a pessoa escolheu.
+  const rank = (d) => d.length * 2 + d.includes('root');
+  return differences.sort((a, b) => rank(a) - rank(b))[0] ?? fields;
+}
+
+// O mesmo desenho com outro nome certo: os graus passam a contar a partir da nova fundamental.
+export function renamed({ group, v }, { root, type, inv }) {
+  return { root, type, group, v: { ...v, inv, tones: v.tones.map((_, i) => (inv + i) % v.tones.length) } };
+}

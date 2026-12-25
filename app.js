@@ -2,6 +2,7 @@ import {
   CHORDS, ROOTS, TUNINGS, MAX_FRET, INTERVAL_NAMES, groups, chordSize, defaultLimit,
   DEFAULT_ZONE, spell, noteName, rootName, sequenceC, sequenceFix,
   randomPool, randomStep, randomFix,
+  STRINGS, pitchNames, noteAt, noteCells, noteStep, noteFix, answersFor, wrongFields, renamed,
 } from './music.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +16,9 @@ const state = {
   direction: 7, cmode: 'proxima', cinv: 0,
   names: 'solfejo', dots: 'nota',
   frets: { ...DEFAULT_ZONE }, // "Do trasto" e "Ao trasto": um só valor para os dois modos
-  // Parâmetros do treino livre.
+  // Modo Notas.
+  ask: 'nome', noteset: 'todas', strings: [...STRINGS],
+  // Parâmetros do treino livre e do modo Acordes.
   random: {
     roots: ROOTS.map((_, i) => i),
     types: ['maj', 'min'],
@@ -29,11 +32,18 @@ let index = 0;
 let revealed = false;
 let scrolledTo = '';
 let scrollFallback = 0;
-let pool = []; // treino livre: acordes possíveis
+let pool = []; // treino livre e Acordes: acordes possíveis
+let quiz = null; // Notas e Acordes: o que já se respondeu à pergunta atual
+let score = { ok: 0, total: 0 }; // certas à primeira / total, só nesta sessão
 
 const size = () => chordSize(state.type);
 const current = () => steps[index] ?? null;
 const free = () => state.exercise === 'livre';
+const notes = () => state.exercise === 'notas';
+const chords = () => state.exercise === 'acordes';
+const asking = () => notes() || chords(); // responde-se no ecrã
+const pooled = () => free() || chords(); // sorteiam dos mesmos parâmetros
+const finding = () => notes() && state.ask === 'onde';
 const chordName = (s) => rootName(s.root, state.names) + CHORDS[s.type].suffix;
 // Hífen inseparável: "3-2-1" nunca parte a meio.
 const stringsText = (group) => `cordas ${group.join('\u2011')}`;
@@ -58,6 +68,11 @@ function options() {
 }
 
 function rebuild() {
+  if (asking()) {
+    if (chords()) pool = randomPool(randomParams());
+    newQuestion(null);
+    return;
+  }
   if (free()) {
     pool = randomPool(randomParams());
     const first = randomStep(pool, null, Math.random);
@@ -85,10 +100,16 @@ function goTo(i) {
 }
 
 function move(delta) {
-  goTo(index + delta);
+  if (!asking()) goTo(index + delta);
+  else if (delta > 0 && !$('forward').disabled) {
+    newQuestion(current());
+    $('announce').textContent = `Nova pergunta. ${questionText(current())}`;
+    if (!finding() && notes()) $('announce').textContent += ` Corda ${current().string}, trasto ${current().fret}.`;
+  }
 }
 
 function reveal() {
+  if (asking()) return giveUp();
   if (revealed) return;
   revealed = true;
   render();
@@ -124,9 +145,10 @@ function metrics() {
   const gap = Math.max(22, Math.min(56, (scroller.clientHeight - FOOT - 2 * EDGE) / 6));
   // Deitado cabe o máximo de trastos (o braço inteiro, se der); em pé as marcas são maiores.
   // Nunca tão grandes que o desenho mais aberto não caiba no ecrã.
-  const sizes = free() ? state.random.types.map(chordSize) : [size()];
-  const reach = Math.max(4, ...sizes.map((n) => state.limit[n]));
-  const smallest = innerWidth > innerHeight ? 34 : Math.min(44, width / (reach + 0.3));
+  const sizes = pooled() ? state.random.types.map(chordSize) : [size()];
+  const reach = notes() ? 4 : Math.max(4, ...sizes.map((n) => state.limit[n]));
+  // "Onde está?": cada casa é um alvo para o polegar.
+  const smallest = finding() ? 44 : innerWidth > innerHeight ? 34 : Math.min(44, width / (reach + 0.3));
   const last = lastFret();
   const fret = Math.max(smallest, Math.min(last === MAX_FRET ? 72 : 110, (width - 8) / last));
   const r = Math.min(fret * 0.44, gap * 0.45, 26); // 0.44: o losango cabe inteiro no 1.º trasto
@@ -155,14 +177,67 @@ function dot(step, i, x, y, m) {
   return `<g class="dot">${mark(tone, x, y, m.r)}<text x="${x}" y="${y + 1}" style="font-size:${font}px">${label}</text></g>`;
 }
 
+// O que se desenha na escala: uma lista de { string, fret, draw(x, y, m) }.
+function boardMarks(step) {
+  if (!step) return [];
+  const shapeMarks = (shown, draw) => shown.v.frets.map((fret, i) => ({ string: shown.group[i], fret, draw: (x, y, m) => draw(shown, i, x, y, m) }));
+  if (notes()) {
+    const named = (c) => ({ ...c, draw: (x, y, m) => noteDot(c.pc, x, y, m) });
+    if (!finding()) return [quiz.done ? named(step) : { ...step, draw: blankDot }];
+    const found = step.cells.filter((c) => quiz.done || quiz.found.has(cellKey(c))).map(named);
+    const misses = [...quiz.misses].map((key) => {
+      const [string, fret] = key.split(':').map(Number);
+      return { string, fret, draw: missDot };
+    });
+    return found.concat(misses);
+  }
+  if (chords()) return quiz.done ? shapeMarks(renamed(step, quiz.answer), dot) : shapeMarks(step, (_, __, x, y, m) => blankDot(x, y, m));
+  return revealed && step.v ? shapeMarks(step, dot) : [];
+}
+
+// Na pergunta, todas as marcas são iguais: nem cor nem forma dizem o grau.
+const blankDot = (x, y, m) => `<g class="dot blank"><circle cx="${x}" cy="${y}" r="${m.r * 0.85}"/></g>`;
+
+const missDot = (x, y, m) => {
+  const a = m.r * 0.4;
+  return `<g class="dot miss"><circle cx="${x}" cy="${y}" r="${m.r * 0.85}"/><path d="M${x - a} ${y - a}L${x + a} ${y + a}M${x + a} ${y - a}L${x - a} ${y + a}"/></g>`;
+};
+
+// A marca normal de uma nota; as alteradas levam os dois nomes, um por cima do outro.
+function noteDot(pc, x, y, m) {
+  const names = pitchNames(pc, state.names);
+  const font = names.length > 1 ? Math.max(10, m.r * 0.6) : Math.max(12, m.r * 0.9);
+  const lines = names.map((name, i) => `<tspan x="${x}" y="${y + 1 + (i - (names.length - 1) / 2) * font}">${name}</tspan>`).join('');
+  return `<g class="dot">${mark(0, x, y, m.r)}<text style="font-size:${font}px">${lines}</text></g>`;
+}
+
+const cellKey = (c) => `${c.string}:${c.fret}`;
+
+// "Onde está?": uma zona de toque por casa escolhida, por cima de tudo. Não diz a nota.
+function hitCell(string, fret, x, y, width, height) {
+  const key = `${string}:${fret}`;
+  const found = quiz.found.has(key) || (quiz.done && current().cells.some((c) => cellKey(c) === key));
+  const status = found ? ', certa' : quiz.misses.has(key) ? ', errada' : '';
+  return `<rect class="cell" data-cell="${key}" role="button" tabindex="0" aria-label="corda ${string}, ${fret ? `trasto ${fret}` : 'solta'}${status}" x="${x}" y="${y}" width="${width}" height="${height}"/>`;
+}
+
 function drawBoard(step) {
   const m = metrics();
-  const group = step?.v?.group ?? (free() ? [] : groups(size())[state.group[size()]]);
+  const group = notes() ? state.strings : step?.v?.group ?? (pooled() ? [] : groups(size())[state.group[size()]]);
   const dim = (s) => group.length > 0 && !group.includes(s);
-  const shape = revealed ? step?.v : null;
+  const marks = boardMarks(step);
+  const openWidth = finding() ? 48 : OPEN_WIDTH;
+  const center = openWidth / 2 - 2;
   const bottom = m.gap * 6 + 2 * EDGE;
   let board = '';
   let open = '';
+  // Fora da zona não se toca: fica sombreado.
+  if (finding()) {
+    const { from, to } = state.frets;
+    for (const [a, b] of [[0, from - 1], [to, m.last]]) {
+      if (b > a) board += `<rect class="outside" x="${a * m.fret}" y="0" width="${(b - a) * m.fret}" height="${bottom}"/>`;
+    }
+  }
   for (const f of MARKED.filter((f) => f <= m.last)) {
     for (const y of f === 12 ? [2, 4] : [3]) board += `<circle cx="${fretX(f, m)}" cy="${EDGE + m.gap * y}" r="${Math.min(9, m.fret * 0.14)}" fill="#e3e3e3"/>`;
   }
@@ -171,29 +246,40 @@ function drawBoard(step) {
     // Só os trastos marcados levam número.
     if (MARKED.includes(f)) board += `<text class="number" x="${fretX(f, m)}" y="${bottom + FOOT / 2}">${f}</text>`;
   }
-  open += `<text class="number" x="${OPEN_WIDTH / 2 - 2}" y="${bottom + FOOT / 2}">0</text>`;
+  open += `<text class="number" x="${center}" y="${bottom + FOOT / 2}">0</text>`;
   board += `<rect x="0" y="${stringY(1, m)}" width="4" height="${m.gap * 5}" fill="#333"/>`;
   for (let s = 1; s <= 6; s++) {
-    const y = stringY(s, m);
     board += course(s, 0, m.width, m, dim(s));
-    const i = shape ? shape.group.indexOf(s) : -1;
-    if (i >= 0 && shape.frets[i] === 0) {
-      open += dot(step, i, OPEN_WIDTH / 2 - 2, y, { ...m, r: Math.min(m.r, 16.5) });
-    } else {
+    if (!marks.some((c) => c.string === s && c.fret === 0)) {
+      const y = stringY(s, m);
+      // No modo Notas o nome da corda solta seria a resposta: fica o número da corda.
+      const name = notes() ? s : openName(TUNINGS[state.tuning][s - 1] % 12);
       open += `<g opacity="${dim(s) ? 0.65 : 1}"><rect x="3" y="${y - 11}" width="32" height="22" fill="none"/>`
-        + `<text class="string-name" x="19" y="${y + 1}">${openName(TUNINGS[state.tuning][s - 1] % 12)}</text></g>`;
+        + `<text class="string-name" x="${center}" y="${y + 1}">${name}</text></g>`;
     }
   }
-  if (shape) {
-    shape.frets.forEach((f, i) => {
-      if (f > 0) board += dot(step, i, fretX(f, m), stringY(shape.group[i], m), m);
-    });
+  for (const c of marks) {
+    const y = stringY(c.string, m);
+    if (c.fret === 0) open += c.draw(center, y, { ...m, r: Math.min(m.r, 16.5) });
+    else board += c.draw(fretX(c.fret, m), y, m);
   }
-  for (const [id, width, content] of [['open', OPEN_WIDTH, open], ['board', m.width, board]]) {
+  if (finding() && step) {
+    for (const s of state.strings) {
+      for (let f = state.frets.from; f <= state.frets.to; f++) {
+        const y = stringY(s, m) - m.gap / 2;
+        if (f === 0) open += hitCell(s, f, 0, y, openWidth, m.gap);
+        else board += hitCell(s, f, (f - 1) * m.fret, y, m.fret, m.gap);
+      }
+    }
+  }
+  // Um redesenho não pode tirar o foco de quem joga com o teclado.
+  const focused = document.activeElement?.dataset?.cell;
+  for (const [id, width, content] of [['open', openWidth, open], ['board', m.width, board]]) {
     $(id).setAttribute('width', width);
     $(id).setAttribute('height', m.height);
     $(id).innerHTML = content;
   }
+  if (focused) document.querySelector(`[data-cell="${focused}"]`)?.focus({ preventScroll: true });
 }
 
 function openName(pc) {
@@ -202,10 +288,13 @@ function openName(pc) {
 
 function scrollToShape(step) {
   const scroller = $('board-scroll');
+  if (finding()) return; // em "Onde está?" quem desliza é a pessoa
   clearTimeout(scrollFallback);
   if (!scroller.clientWidth) return;
+  // Com o desenho à vista (mostrado, ou na pergunta) a escala vai até ele.
+  const frets = !step ? null : notes() ? [step.fret] : asking() || revealed ? step.v?.frets : null;
   // Escondido, a escala volta à pestana: a posição não pode dar pistas.
-  if (!step?.v || !revealed) {
+  if (!frets) {
     scrolledTo = '';
     const home = () => scroller.scrollTo({ left: 0, behavior: 'auto' });
     home();
@@ -213,8 +302,8 @@ function scrollToShape(step) {
     return;
   }
   const m = metrics();
-  const key = `${step.v.group}|${step.v.frets}|${scroller.clientWidth}|${m.fret}`;
-  const fretted = step.v.frets.filter((f) => f > 0);
+  const key = `${step.v?.group}|${frets}|${scroller.clientWidth}|${m.fret}`;
+  const fretted = frets.filter((f) => f > 0);
   const xs = (fretted.length ? fretted : [1]).map((f) => fretX(f, m));
   const left = Math.max(0, Math.min((Math.min(...xs) + Math.max(...xs)) / 2 - scroller.clientWidth / 2, m.width - scroller.clientWidth));
   if (key === scrolledTo) return;
@@ -242,13 +331,21 @@ const FIXES = {
   inversions: ['As inversões escolhidas não dão nenhum desenho.', 'Ativar todas as inversões'],
   zone: ['', 'Usar toda a escala (0 a 22)'],
   limit: ['Nenhum desenho cabe nesta abertura com estas escolhas.', 'Aumentar a abertura'],
+  strings: ['Nenhuma corda está escolhida.', 'Escolher todas as cordas'],
 };
 
 const zoneText = () => `entre os trastos ${state.frets.from} e ${state.frets.to}`;
 
 // O aviso do ecrã de escolha: o que falta, porquê, e o botão que resolve. null se não faltar nada.
 function notice() {
-  if (free()) {
+  if (notes()) {
+    const fix = noteFix(noteParams());
+    if (!fix) return null;
+    let [reason, label] = FIXES[fix.cause];
+    if (fix.cause === 'zone') reason = `Nenhuma nota escolhida ${zoneText()}.`;
+    return { reason, label, patch: fix.patch };
+  }
+  if (pooled()) {
     if (steps.length) return null;
     const { cause, patch } = randomFix(randomParams());
     let [reason, label] = FIXES[cause];
@@ -293,13 +390,15 @@ function press(id, value) {
 
 // Ecrã de escolha: só os parâmetros do modo escolhido, e se dá algum desenho.
 function renderChoose() {
-  const random = free();
+  const random = pooled();
   press('exercises', state.exercise);
   press('dots', state.dots);
-  $('quick').hidden = random;
-  $('options').hidden = random;
+  $('quick').hidden = random || notes();
+  $('options').hidden = random || notes();
   $('random').hidden = !random;
+  $('notes').hidden = !notes();
   if (random) renderRandom();
+  if (notes()) renderNotes();
   $('from').value = state.frets.from;
   $('to').value = state.frets.to;
   const fixed = state.cmode === 'fixa';
@@ -321,6 +420,14 @@ function renderChoose() {
 // Ecrã de prática: o acorde, a escala e o que se toca.
 function renderPlay() {
   const step = current();
+  $('play').dataset.mode = !asking() ? '' : finding() ? 'onde' : state.exercise;
+  $('card').setAttribute('aria-label', asking() ? 'Pergunta' : 'Acorde atual');
+  $('answers').hidden = !asking() || finding();
+  $('score').hidden = !asking();
+  $('prev').hidden = asking();
+  $('board').setAttribute('role', finding() ? 'group' : 'img');
+  $('open').toggleAttribute('aria-hidden', !finding());
+  if (asking()) return renderQuiz(step);
   const random = free();
   const count = random ? total() : steps.length;
   const next = count > 1 ? steps[(index + 1) % steps.length] : null;
@@ -337,6 +444,7 @@ function renderPlay() {
 
   $('reveal').hidden = revealed || !step.v;
   $('listen').disabled = !step.v;
+  $('prev').disabled = false;
   $('prev').disabled = random ? index === 0 : count < 2;
   $('forward').disabled = count < 2;
 
@@ -345,9 +453,185 @@ function renderPlay() {
   scrollToShape(step);
 }
 
+// ---------- Notas e Acordes: responde-se no ecrã ----------
+
+const noteParams = () => ({ tuning: state.tuning, strings: state.strings, naturals: state.noteset === 'naturais', ...state.frets });
+const noteText = (pc) => pitchNames(pc, state.names).join('/');
+const SHORT_INVERSIONS = ['Fundamental', '1.ª inv.', '2.ª inv.', '3.ª inv.'];
+const FIELDS = { root: 'Fundamental', type: 'Tipo', inv: 'Inversão' };
+const FIELD_NAMES = { root: 'a fundamental', type: 'o tipo', inv: 'a inversão' };
+
+// As respostas possíveis em cada campo: só o que foi escolhido para o treino.
+function chordOptions() {
+  return {
+    root: state.random.roots,
+    type: state.random.types,
+    inv: visibleValues('inversions').filter((i) => state.random.inversions.includes(i)),
+  };
+}
+
+const questionText = (step) => (chords() ? 'Que acorde é este?'
+  : finding() ? `Onde está ${noteText(step.pc)}?` : 'Que nota é esta?');
+
+function newQuestion(previous) {
+  const step = chords() ? randomStep(pool, previous, Math.random)
+    : noteStep(noteParams(), state.ask, previous, Math.random);
+  steps = step ? [step] : [];
+  index = 0;
+  quiz = { done: null, counted: false, picks: {}, wrong: new Set(), found: new Set(), misses: new Set(), feedback: '', answer: null };
+  if (step) buildAnswers();
+  if (finding()) $('board-scroll').scrollLeft = 0;
+  scrolledTo = '';
+  render();
+}
+
+function buildAnswers() {
+  const button = (field, value, label) => `<button type="button" data-field="${field}" data-value="${value}">${label}</button>`;
+  const group = (field, label, buttons) => `<div class="answer-${field}" role="group" aria-label="${label}">${buttons.join('')}</div>`;
+  if (notes()) {
+    const pcs = Array.from({ length: 12 }, (_, pc) => pc)
+      .filter((pc) => state.noteset !== 'naturais' || pitchNames(pc).length === 1);
+    $('answers').innerHTML = group('note', 'Notas', pcs.map((pc) => button('note', pc, noteText(pc))));
+    return;
+  }
+  const label = { root: (v) => rootName(v, state.names), type: (v) => CHORDS[v].label, inv: (v) => SHORT_INVERSIONS[v] };
+  // Um campo com uma só opção não se pergunta.
+  $('answers').innerHTML = Object.entries(chordOptions()).filter(([, values]) => values.length > 1)
+    .map(([field, values]) => group(field, FIELDS[field], values.map((v) => button(field, v, label[field](v)))))
+    .join('');
+}
+
+// Conta a pergunta uma só vez, pela primeira resposta.
+function count(right) {
+  if (quiz.counted) return;
+  quiz.counted = true;
+  score.total++;
+  if (right) score.ok++;
+}
+
+function respond(feedback) {
+  quiz.feedback = feedback;
+  render();
+  $('announce').textContent = `${feedback} ${$('next').textContent}`.trim();
+}
+
+function solve(how, answer) {
+  quiz.done = how;
+  quiz.answer = answer;
+  const right = how === 'certo' ? '✓ Certo: ' : '';
+  const step = current();
+  if (chords()) respond(`${right}${chordName(answer)} · ${INVERSIONS[answer.inv]}`);
+  else if (finding()) respond(how === 'certo' ? '✓ Certo: todas encontradas.' : 'Aqui estão todas.');
+  else respond(`${right}${noteText(step.pc)}`);
+}
+
+function giveUp() {
+  const step = current();
+  if (quiz.done || !step) return;
+  count(false);
+  solve('mostrado', chords() ? { root: step.root, type: step.type, inv: step.v.inv } : null);
+}
+
+function answerNote(pc) {
+  if (quiz.done) return;
+  const right = pc === current().pc;
+  count(right);
+  if (right) return solve('certo', null);
+  quiz.wrong.add(`note:${pc}`);
+  respond(`✗ Errado: não é ${noteText(pc)}.`);
+}
+
+function answerChord(field, value) {
+  if (quiz.done) return;
+  quiz.picks[field] = value;
+  const options = chordOptions();
+  const asked = Object.keys(options).filter((f) => options[f].length > 1);
+  if (!asked.every((f) => f in quiz.picks)) return render();
+  const guess = { root: options.root[0], type: options.type[0], inv: options.inv[0], ...quiz.picks };
+  const wrong = wrongFields(current().v, guess, options);
+  count(!wrong.length);
+  if (!wrong.length) return solve('certo', guess);
+  // O que está certo fica escolhido; só se volta a responder ao que falhou.
+  for (const f of wrong) {
+    quiz.wrong.add(`${f}:${guess[f]}`);
+    delete quiz.picks[f];
+  }
+  const names = wrong.map((f) => FIELD_NAMES[f]);
+  respond(`✗ Errado: ${[names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' e ')}.`);
+}
+
+function tapCell(key) {
+  if (quiz.done || quiz.found.has(key) || quiz.misses.has(key)) return;
+  const step = current();
+  if (step.cells.some((c) => cellKey(c) === key)) {
+    quiz.found.add(key);
+    if (quiz.found.size === step.cells.length) {
+      count(true);
+      return solve('certo', null);
+    }
+    return respond('✓ Certo.');
+  }
+  quiz.misses.add(key);
+  count(false);
+  const [string, fret] = key.split(':').map(Number);
+  respond(`✗ Errado: aí é ${noteText(noteAt(state.tuning, string, fret))}.`);
+}
+
+// Os outros nomes certos do mesmo desenho (aumentada e dim7).
+function otherNames(step) {
+  if (!chords() || !quiz.done) return '';
+  const others = answersFor(step.v).filter((a) => a.root !== quiz.answer.root || a.type !== quiz.answer.type);
+  return others.length ? `Também certo: ${others.map((a) => `${rootName(a.root, state.names)} (${a.inv ? SHORT_INVERSIONS[a.inv] : 'fund.'})`).join(', ')}` : '';
+}
+
+function renderQuiz(step) {
+  $('chord').textContent = questionText(step);
+  const progress = finding() ? `${quiz.done ? step.cells.length : quiz.found.size} de ${step.cells.length}` : '';
+  $('detail').textContent = [progress, quiz.feedback].filter(Boolean).join(' · ');
+  $('next').textContent = otherNames(step);
+  $('score').textContent = `${score.ok}/${score.total} à primeira`;
+
+  for (const button of $('answers').querySelectorAll('button')) {
+    const { field, value } = button.dataset;
+    const v = field === 'type' ? value : +value;
+    const right = !!quiz.done && (field === 'note' ? v === step.pc : quiz.answer[field] === v);
+    button.classList.toggle('right', right);
+    button.classList.toggle('wrong', !right && quiz.wrong.has(`${field}:${value}`));
+    button.setAttribute('aria-pressed', right || (!quiz.done && quiz.picks[field] === v));
+    button.setAttribute('aria-disabled', !!quiz.done);
+  }
+
+  // O leitor de ecrã ouve a posição, nunca o nome.
+  $('board').setAttribute('aria-label', finding() ? 'Escala: toca nas casas'
+    : notes() ? `Marca na corda ${step.string}, trasto ${step.fret}`
+      : step.v.frets.map((f, i) => `corda ${step.group[i]}, trasto ${f}`).join('; '));
+
+  $('reveal').hidden = !!quiz.done;
+  $('listen').disabled = !quiz.done; // antes de responder, o som daria a resposta
+  $('prev').disabled = true;
+  const several = chords() ? total() > 1
+    : finding() ? new Set(noteStepPool().map((c) => c.pc)).size > 1 : noteStepPool().length > 1;
+  $('forward').disabled = !several;
+
+  drawBoard(step);
+  scrollToShape(step);
+}
+
+const noteStepPool = () => noteCells(noteParams());
+
+function renderNotes() {
+  press('ask', state.ask);
+  press('noteset', state.noteset);
+  for (const button of $('p-strings').querySelectorAll('.chips button')) {
+    const s = +button.dataset.value;
+    button.textContent = `${s} · ${openName(TUNINGS[state.tuning][s - 1] % 12)}`;
+    button.setAttribute('aria-pressed', state.strings.includes(s));
+  }
+}
+
 // ---------- Os dois ecrãs ----------
 
-const EXERCISES = { livre: 'Treino livre', ciclo: 'Ciclo de quintas' };
+const EXERCISES = { livre: 'Treino livre', ciclo: 'Ciclo de quintas', notas: 'Notas', acordes: 'Acordes' };
 let chooseScroll = [0, 0];
 const scrollers = () => [document.querySelector('.choose-body'), $('settings')];
 
@@ -358,6 +642,7 @@ function enter() {
   $('choose').hidden = true;
   $('play').hidden = false;
   scrolledTo = '';
+  score = { ok: 0, total: 0 };
   rebuild();
   $('card').focus({ preventScroll: true });
   $('announce').textContent = `A praticar: ${EXERCISES[state.exercise]}.`;
@@ -513,8 +798,17 @@ function pluck(context, out, midi, when, cents = 0) {
   source.start(when);
 }
 
+// O que há para ouvir: o desenho do acorde, ou a nota (em "Onde está?", a casa mais grave).
+function sound() {
+  const step = current();
+  if (!notes()) return step?.v;
+  const midi = (c) => TUNINGS[state.tuning][c.string - 1] + c.fret;
+  const cell = finding() ? [...step.cells].sort((a, b) => midi(a) - midi(b))[0] : step;
+  return { group: [cell.string], midis: [midi(cell)] };
+}
+
 function listen() {
-  const v = current()?.v;
+  const v = sound();
   if (!v) return;
   const context = audio();
   listenGain?.disconnect();
@@ -565,6 +859,8 @@ const onChange = (id, handler) => $(id).addEventListener('change', (e) => handle
 const SWITCHES = [
   ['exercises', 'exercise', rebuild],
   ['dots', 'dots', render],
+  ['ask', 'ask', rebuild],
+  ['noteset', 'noteset', rebuild],
 ];
 for (const [id, key, after] of SWITCHES) {
   $(id).addEventListener('click', (e) => {
@@ -605,13 +901,42 @@ onClick('prev', () => move(-1));
 onClick('forward', () => move(1));
 onClick('reveal', reveal);
 onClick('listen', listen);
+onClick('answers', (e) => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  const { field, value } = button.dataset;
+  if (field === 'note') answerNote(+value);
+  else answerChord(field, field === 'type' ? value : +value);
+});
+for (const id of ['open', 'board']) {
+  onClick(id, (e) => {
+    const cell = finding() && e.target.closest('[data-cell]');
+    if (cell) tapCell(cell.dataset.cell);
+  });
+  $(id).addEventListener('keydown', (e) => {
+    if (!e.target.dataset.cell || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    e.stopPropagation(); // o espaço aqui toca na casa, não é "Mostrar"
+    tapCell(e.target.dataset.cell);
+  });
+}
+$('p-strings').addEventListener('click', (e) => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  const s = +button.dataset.value;
+  if (button.dataset.all) state.strings = button.dataset.all === 'sim' ? [...STRINGS] : [];
+  else state.strings = STRINGS.filter((n) => (n === s ? !state.strings.includes(n) : state.strings.includes(n)));
+  rebuild();
+});
 onClick('start', start);
 onClick('exit', finish);
 onClick('notice-fix', () => {
   const n = size();
   const { from, to, limit, inversions, ...rest } = notice().patch;
   if (from !== undefined) state.frets = { from, to };
-  if (free()) {
+  if (notes()) {
+    if (rest.strings) state.strings = rest.strings;
+  } else if (pooled()) {
     // No treino livre a abertura vem por número de notas e o resto são parâmetros do sorteio.
     Object.assign(state.limit, limit);
     Object.assign(state.random, rest, inversions && { inversions });
@@ -633,7 +958,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { finish(); return; }
   if (e.altKey || e.ctrlKey || e.metaKey || e.target.matches('select, input:not([type="checkbox"])')) return;
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-    if (e.target.id === 'board-scroll') return; // as setas deslizam a escala
+    if (e.target.closest('#board-scroll')) return; // as setas deslizam a escala
     e.preventDefault();
     move(e.key === 'ArrowLeft' ? -1 : 1);
   } else if (e.key === ' ') {
@@ -679,6 +1004,7 @@ $('cmode').value = state.cmode;
 fillRoots();
 fillChordControls();
 buildRandom();
+$('p-strings').querySelector('.chips').innerHTML = STRINGS.map((s) => `<button type="button" data-value="${s}"></button>`).join('');
 $('from').innerHTML = $('to').innerHTML = Array.from({ length: MAX_FRET + 1 }, (_, f) => `<option value="${f}">${f}</option>`).join('');
 rebuild();
 // Recarregar abre sempre na escolha.

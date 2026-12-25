@@ -20,6 +20,8 @@
       <div id="exercises" role="group" aria-label="Modo">
         <button type="button" data-value="livre">Treino livre</button>
         <button type="button" data-value="ciclo">Ciclo de quintas</button>
+        <button type="button" data-value="notas">Notas</button>
+        <button type="button" data-value="acordes">Acordes</button>
       </div>
 
       <div id="settings">
@@ -27,6 +29,25 @@
           <label>Tom inicial<select id="root"></select></label>
           <label>Acorde<select id="type"></select></label>
           <label>Cordas<select id="group"></select></label>
+        </div>
+
+        <div id="notes" hidden>
+          <div id="ask" class="segmented" role="group" aria-label="Pergunta">
+            <button type="button" data-value="nome">Que nota é esta?</button>
+            <button type="button" data-value="onde">Onde está?</button>
+          </div>
+          <section id="p-strings" aria-label="Cordas">
+            <div class="param-head">
+              <h2>Cordas</h2>
+              <button type="button" data-all="sim">Todas</button>
+              <button type="button" data-all="nao">Nenhuma</button>
+            </div>
+            <div class="chips"></div>
+          </section>
+          <div id="noteset" class="segmented" role="group" aria-label="Notas que entram">
+            <button type="button" data-value="naturais">Só naturais</button>
+            <button type="button" data-value="todas">Todas as notas</button>
+          </div>
         </div>
 
         <div id="random" hidden>
@@ -143,6 +164,7 @@
       <p id="chord" aria-live="polite"></p>
       <p id="detail"></p>
       <p id="next"></p>
+      <p id="score" hidden></p>
     </section>
 
     <main>
@@ -153,6 +175,8 @@
         </div>
       </div>
     </main>
+
+    <div id="answers" hidden></div>
 
     <footer class="nav">
       <button type="button" id="exit" aria-label="Terminar"><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.4 1 6 4.6 9.6 1 11 2.4 7.4 6 11 9.6 9.6 11 6 7.4 2.4 11 1 9.6 4.6 6 1 2.4z"/></svg></button>
