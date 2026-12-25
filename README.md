@@ -2,6 +2,7 @@
 
 App web (PWA) para treinar tríades e tétrades na guitarra portuguesa, nas afinações de Lisboa e de Coimbra: vê o nome, toca o desenho e carrega em "Mostrar" para confirmar. Funciona sem internet depois da primeira visita.
 
+- Dois modos: "Treino livre" (sorteia acordes; é o que abre) e "Ciclo de quintas" (os 12 tons; também em quartas).
 - Instalar no Android (e no computador com Chrome ou Edge): a janela do próprio browser abre no primeiro toque num botão do ecrã de escolha, ou em "Terminar". No site não há botão de instalar.
 - No iPhone e no iPad é por Partilhar, Adicionar ao ecrã principal.
 - As capturas `screenshot-*.png` são da app e só servem a janela de instalação (não vão para a cache).

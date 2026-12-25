@@ -58,7 +58,7 @@ h1 span { font-size: .9rem; font-style: normal; color: var(--muted); }
 .choose-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 16px; }
 .choose-body > * { max-width: 640px; margin-inline: auto; }
 
-/* Separadores dos exercícios. */
+/* Separadores dos modos. */
 #exercises { display: flex; position: sticky; top: 0; z-index: 1; background: #fff; border-bottom: 1px solid var(--hair); padding-top: 8px; }
 #exercises button { flex: 1; padding-inline: 4px; color: var(--link); background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 4px 4px 0 0; margin-bottom: -1px; }
 #exercises [aria-pressed="true"] { color: var(--ink); background: #fff; border-color: var(--hair); border-bottom: 1px solid #fff; }
@@ -67,7 +67,6 @@ h1 span { font-size: .9rem; font-style: normal; color: var(--muted); }
 label { display: flex; flex-direction: column; gap: 2px; font-size: .85rem; font-weight: 700; min-width: 0; }
 label select { font-size: 1rem; font-weight: 400; }
 .quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; }
-.zone { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; }
 fieldset { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 16px; min-width: 0; border: 0; margin: 0; padding: 0; }
 legend { font-size: .85rem; font-weight: 700; padding: 0; }

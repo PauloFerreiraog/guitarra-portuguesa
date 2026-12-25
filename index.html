@@ -17,23 +17,16 @@
     <header class="topbar"><h1>Guitarra Portuguesa <span>tríades e tétrades</span></h1></header>
 
     <div class="choose-body">
-      <div id="exercises" role="group" aria-label="Exercício">
-        <button type="button" data-value="A">Escala</button>
-        <button type="button" data-value="B">Cordas</button>
-        <button type="button" data-value="C">Ciclo</button>
-        <button type="button" data-value="D">Aleatório</button>
+      <div id="exercises" role="group" aria-label="Modo">
+        <button type="button" data-value="livre">Treino livre</button>
+        <button type="button" data-value="ciclo">Ciclo de quintas</button>
       </div>
 
       <div id="settings">
         <div id="quick" class="quick">
-          <label><span id="root-label">Tom</span><select id="root"></select></label>
+          <label>Tom inicial<select id="root"></select></label>
           <label>Acorde<select id="type"></select></label>
-          <label id="group-field">Cordas<select id="group"></select></label>
-          <div id="zone-field" class="zone">
-            <button type="button" id="zone-down" aria-label="Zona mais grave"><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10 1v10L2 6z"/></svg> grave</button>
-            <output id="zone-label"></output>
-            <button type="button" id="zone-up" aria-label="Zona mais aguda">aguda <svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1v10l8-5z"/></svg></button>
-          </div>
+          <label>Cordas<select id="group"></select></label>
         </div>
 
         <div id="random" hidden>
@@ -87,13 +80,13 @@
         </div>
 
         <div id="options" class="fields">
-          <label data-only="C">Ciclo de
+          <label>Ciclo de
             <select id="direction">
-              <option value="5">Quartas</option>
               <option value="7">Quintas</option>
+              <option value="5">Quartas</option>
             </select>
           </label>
-          <label data-only="C">Inversões no ciclo
+          <label>Inversões no ciclo
             <select id="cmode">
               <option value="proxima">A mais próxima</option>
               <option value="fixa">Sempre a mesma</option>

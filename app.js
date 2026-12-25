@@ -1,6 +1,6 @@
 import {
   CHORDS, ROOTS, TUNINGS, MAX_FRET, INTERVAL_NAMES, groups, chordSize, defaultLimit,
-  DEFAULT_ZONE, spell, noteName, rootName, sequenceA, sequenceB, sequenceC, sequenceFix,
+  DEFAULT_ZONE, spell, noteName, rootName, sequenceC, sequenceFix,
   randomPool, randomStep, randomFix,
 } from './music.js';
 
@@ -8,14 +8,14 @@ const $ = (id) => document.getElementById(id);
 const INVERSIONS = ['Fundamental', '1.ª inversão', '2.ª inversão', '3.ª inversão'];
 
 const state = {
-  exercise: 'A', root: 0, type: 'maj', tuning: 'lisboa',
+  exercise: 'livre', root: 0, type: 'maj', tuning: 'lisboa',
   group: { 3: 3, 4: 2 }, // índice em groups(); por defeito as cordas mais agudas
   limit: { 3: defaultLimit('maj'), 4: defaultLimit('maj7') },
   inversions: { 3: [0, 1, 2], 4: [0, 1, 2, 3] },
-  zone: 0, direction: 5, cmode: 'proxima', cinv: 0,
+  direction: 7, cmode: 'proxima', cinv: 0,
   names: 'solfejo', dots: 'nota',
-  frets: { ...DEFAULT_ZONE }, // "Do trasto" e "Ao trasto": um só valor para os quatro exercícios
-  // Parâmetros do exercício D.
+  frets: { ...DEFAULT_ZONE }, // "Do trasto" e "Ao trasto": um só valor para os dois modos
+  // Parâmetros do treino livre.
   random: {
     roots: ROOTS.map((_, i) => i),
     types: ['maj', 'min'],
@@ -27,21 +27,20 @@ const state = {
 let steps = [];
 let index = 0;
 let revealed = false;
-let zones = 0;
-let missing = [];
 let scrolledTo = '';
 let scrollFallback = 0;
-let pool = []; // D: acordes possíveis
+let pool = []; // treino livre: acordes possíveis
 
 const size = () => chordSize(state.type);
 const current = () => steps[index] ?? null;
+const free = () => state.exercise === 'livre';
 const chordName = (s) => rootName(s.root, state.names) + CHORDS[s.type].suffix;
 // Hífen inseparável: "3-2-1" nunca parte a meio.
 const stringsText = (group) => `cordas ${group.join('\u2011')}`;
 
 // ---------- Sequência ----------
 
-// Parâmetros dos exercícios A, B e C.
+// Parâmetros do ciclo.
 function options() {
   const n = size();
   return {
@@ -51,7 +50,6 @@ function options() {
     tuning: state.tuning,
     limit: state.limit[n],
     inversions: state.inversions[n],
-    zone: state.zone,
     direction: state.direction,
     mode: state.cmode,
     inversion: Math.min(state.cinv, n - 1),
@@ -60,18 +58,10 @@ function options() {
 }
 
 function rebuild() {
-  missing = [];
-  if (state.exercise === 'D') {
+  if (free()) {
     pool = randomPool(randomParams());
     const first = randomStep(pool, null, Math.random);
     steps = first ? [first] : []; // goTo sorteia o resto
-  } else if (state.exercise === 'A') steps = sequenceA(options());
-  else if (state.exercise === 'B') {
-    const result = sequenceB(options());
-    steps = result.steps;
-    zones = result.zones;
-    missing = result.missing;
-    state.zone = result.zone;
   } else {
     steps = sequenceC(options());
     if (steps.every((s) => !s.v)) steps = [];
@@ -83,7 +73,7 @@ const randomParams = () => ({ ...state.random, ...state.frets, tuning: state.tun
 const total = () => pool.reduce((sum, c) => sum + c.shapes.length, 0);
 
 function goTo(i) {
-  if (state.exercise === 'D') {
+  if (free()) {
     // O historial não dá a volta nem acaba; o passo seguinte é sorteado já, para o "A seguir".
     index = total() > 1 ? Math.max(0, i) : 0;
     while (steps.length && steps.length < index + 2) steps.push(randomStep(pool, steps.at(-1), Math.random));
@@ -134,7 +124,7 @@ function metrics() {
   const gap = Math.max(22, Math.min(56, (scroller.clientHeight - FOOT - 2 * EDGE) / 6));
   // Deitado cabe o máximo de trastos (o braço inteiro, se der); em pé as marcas são maiores.
   // Nunca tão grandes que o desenho mais aberto não caiba no ecrã.
-  const sizes = state.exercise === 'D' ? state.random.types.map(chordSize) : [size()];
+  const sizes = free() ? state.random.types.map(chordSize) : [size()];
   const reach = Math.max(4, ...sizes.map((n) => state.limit[n]));
   const smallest = innerWidth > innerHeight ? 34 : Math.min(44, width / (reach + 0.3));
   const last = lastFret();
@@ -167,7 +157,7 @@ function dot(step, i, x, y, m) {
 
 function drawBoard(step) {
   const m = metrics();
-  const group = step?.v?.group ?? ('BD'.includes(state.exercise) ? [] : groups(size())[state.group[size()]]);
+  const group = step?.v?.group ?? (free() ? [] : groups(size())[state.group[size()]]);
   const dim = (s) => group.length > 0 && !group.includes(s);
   const shape = revealed ? step?.v : null;
   const bottom = m.gap * 6 + 2 * EDGE;
@@ -258,7 +248,7 @@ const zoneText = () => `entre os trastos ${state.frets.from} e ${state.frets.to}
 
 // O aviso do ecrã de escolha: o que falta, porquê, e o botão que resolve. null se não faltar nada.
 function notice() {
-  if (state.exercise === 'D') {
+  if (free()) {
     if (steps.length) return null;
     const { cause, patch } = randomFix(randomParams());
     let [reason, label] = FIXES[cause];
@@ -271,16 +261,15 @@ function notice() {
     return { reason, label, patch };
   }
   const o = options();
-  const fix = sequenceFix(state.exercise, o);
+  const fix = sequenceFix(o);
   if (!fix) return null;
   const { cause, patch } = fix;
-  if (cause === 'inversions' && !o.inversions.length && !(state.exercise === 'C' && state.cmode === 'fixa')) {
+  if (cause === 'inversions' && !o.inversions.length && state.cmode !== 'fixa') {
     return { reason: 'Nenhuma inversão está escolhida.', label: FIXES.inversions[1], patch };
   }
   const gaps = steps.filter((s) => !s.v).length;
   const what = !steps.length ? 'Nenhum desenho cabe'
-    : state.exercise === 'B' ? `Sem desenho nas ${missing.map(stringsText).join(' e nas ')}`
-      : `${gaps} dos 12 tons ${gaps === 1 ? 'fica' : 'ficam'} sem desenho`;
+    : `${gaps} dos 12 tons ${gaps === 1 ? 'fica' : 'ficam'} sem desenho`;
   const opening = `numa abertura de ${o.limit} trastos`;
   const why = cause === 'zone' ? zoneText()
     : cause === 'inversions' ? 'com estas inversões'
@@ -302,25 +291,18 @@ function press(id, value) {
   }
 }
 
-// Ecrã de escolha: só os parâmetros do exercício escolhido, e se dá algum desenho.
+// Ecrã de escolha: só os parâmetros do modo escolhido, e se dá algum desenho.
 function renderChoose() {
-  const random = state.exercise === 'D';
+  const random = free();
   press('exercises', state.exercise);
   press('dots', state.dots);
-  $('root-label').textContent = state.exercise === 'C' ? 'Tom inicial' : 'Tom';
   $('quick').hidden = random;
   $('options').hidden = random;
   $('random').hidden = !random;
   if (random) renderRandom();
   $('from').value = state.frets.from;
   $('to').value = state.frets.to;
-  $('group-field').hidden = state.exercise === 'B';
-  $('zone-field').hidden = state.exercise !== 'B';
-  $('zone-label').textContent = zones ? `Zona ${state.zone + 1} de ${zones}` : 'Sem zonas';
-  $('zone-down').disabled = state.zone <= 0;
-  $('zone-up').disabled = state.zone >= zones - 1;
-  for (const el of document.querySelectorAll('[data-only="C"]')) el.hidden = state.exercise !== 'C';
-  const fixed = state.exercise === 'C' && state.cmode === 'fixa';
+  const fixed = state.cmode === 'fixa';
   $('cinv-field').hidden = !fixed;
   $('inversions').hidden = fixed;
 
@@ -339,7 +321,7 @@ function renderChoose() {
 // Ecrã de prática: o acorde, a escala e o que se toca.
 function renderPlay() {
   const step = current();
-  const random = state.exercise === 'D';
+  const random = free();
   const count = random ? total() : steps.length;
   const next = count > 1 ? steps[(index + 1) % steps.length] : null;
 
@@ -365,7 +347,7 @@ function renderPlay() {
 
 // ---------- Os dois ecrãs ----------
 
-const EXERCISES = { A: 'Pela escala', B: 'Pelas cordas', C: 'Ciclo', D: 'Aleatório' };
+const EXERCISES = { livre: 'Treino livre', ciclo: 'Ciclo de quintas' };
 let chooseScroll = [0, 0];
 const scrollers = () => [document.querySelector('.choose-body'), $('settings')];
 
@@ -378,7 +360,7 @@ function enter() {
   scrolledTo = '';
   rebuild();
   $('card').focus({ preventScroll: true });
-  $('announce').textContent = `A praticar: exercício ${state.exercise}, ${EXERCISES[state.exercise]}.`;
+  $('announce').textContent = `A praticar: ${EXERCISES[state.exercise]}.`;
 }
 
 function leave() {
@@ -390,10 +372,10 @@ function leave() {
   render();
   scrollers().forEach((el, i) => { el.scrollTop = chooseScroll[i]; });
   $('start').focus({ preventScroll: true });
-  $('announce').textContent = 'Escolher o exercício.';
+  $('announce').textContent = 'Escolher o modo.';
 }
 
-// O voltar do telemóvel sai do exercício: a prática tem a sua entrada no historial.
+// O voltar do telemóvel sai da prática: a prática tem a sua entrada no historial.
 function start() {
   enter();
   if (!$('play').hidden && !history.state?.play) history.pushState({ play: true }, '');
@@ -422,7 +404,7 @@ function fillChordControls() {
     .join('');
 }
 
-// ---------- Parâmetros do D ----------
+// ---------- Parâmetros do treino livre ----------
 
 // Que botões existem em cada parâmetro; só aparecem os que servem os tipos escolhidos.
 const PARAMS = {
@@ -619,8 +601,6 @@ option('inversions', () => {
 });
 
 onChange('names', (value) => { state.names = value; fillRoots(); render(); });
-onClick('zone-down', () => { state.zone--; rebuild(); });
-onClick('zone-up', () => { state.zone++; rebuild(); });
 onClick('prev', () => move(-1));
 onClick('forward', () => move(1));
 onClick('reveal', reveal);
@@ -631,8 +611,8 @@ onClick('notice-fix', () => {
   const n = size();
   const { from, to, limit, inversions, ...rest } = notice().patch;
   if (from !== undefined) state.frets = { from, to };
-  if (state.exercise === 'D') {
-    // No D a abertura vem por número de notas e o resto são parâmetros do sorteio.
+  if (free()) {
+    // No treino livre a abertura vem por número de notas e o resto são parâmetros do sorteio.
     Object.assign(state.limit, limit);
     Object.assign(state.random, rest, inversions && { inversions });
   } else {

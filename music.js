@@ -100,35 +100,11 @@ export function voicings({ root, type, group, tuning = 'lisboa', limit = Infinit
   return result.sort((a, b) => a.midis[0] - b.midis[0]);
 }
 
-// Ida e volta, sem repetir os extremos.
-export const pingPong = (list) => list.concat(list.slice(1, -1).reverse());
-
-const step = (o, group, v, root = o.root) => ({ root, type: o.type, group, v });
-
-// A. O mesmo acorde pela escala.
-export function sequenceA(o) {
-  return pingPong(voicings(o).map((v) => step(o, o.group, v)));
-}
-
-// B. O mesmo acorde a trocar de cordas, à volta de uma zona fixa.
-export function sequenceB(o) {
-  const perGroup = groups(chordSize(o.type)).map((group) => ({ group, list: voicings({ ...o, group }) }));
-  const filled = perGroup.filter((g) => g.list.length);
-  const missing = perGroup.filter((g) => !g.list.length).map((g) => g.group);
-  if (!filled.length) return { steps: [], zones: 0, zone: 0, missing };
-  const zones = filled[0].list.length;
-  const zone = Math.max(0, Math.min(o.zone ?? 0, zones - 1));
-  const ref = filled[0].list[zone].mean;
-  const chosen = filled.map(({ group, list }) => {
-    const best = list.reduce((a, b) => (Math.abs(b.mean - ref) < Math.abs(a.mean - ref) ? b : a));
-    return step(o, group, best);
-  });
-  return { steps: pingPong(chosen), zones, zone, missing };
-}
+const step = (o, group, v, root) => ({ root, type: o.type, group, v });
 
 const distance = (a, b) => a.frets.reduce((sum, f, i) => sum + Math.abs(f - b.frets[i]), 0);
 
-// C. Ciclo de quartas (direction 5) ou quintas (7). Um passo sem posição possível fica com v = null.
+// Ciclo de quintas (direction 7) ou de quartas (5). Um passo sem posição possível fica com v = null.
 export function sequenceC(o) {
   let previous = null;
   return Array.from({ length: 12 }, (_, i) => {
@@ -144,22 +120,19 @@ export function sequenceC(o) {
   });
 }
 
-// A, B e C. Quanto falta: A 0 ou 1; B grupos de cordas sem desenho; C tons do ciclo sem desenho.
-export function lacking(exercise, o) {
-  if (exercise === 'B') return sequenceB(o).missing.length;
-  if (exercise === 'C') return sequenceC(o).filter((s) => !s.v).length;
-  return voicings(o).length ? 0 : 1;
+// Ciclo: quantos tons ficam sem desenho.
+export function lacking(o) {
+  return sequenceC(o).filter((s) => !s.v).length;
 }
 
 /**
  * A alteração mais pequena que não deixa nada em falta: primeiro alargar a zona, depois a abertura,
  * depois as duas. Devolve { cause, patch } como randomFix, ou null se não faltar nada.
  */
-export function sequenceFix(exercise, o) {
+export function sequenceFix(o) {
   const all = Array.from({ length: chordSize(o.type) }, (_, i) => i);
-  const fixed = exercise === 'C' && o.mode === 'fixa';
-  if (!fixed && !o.inversions.length) return { cause: 'inversions', patch: { inversions: all } };
-  if (!lacking(exercise, o)) return null;
+  if (o.mode !== 'fixa' && !o.inversions.length) return { cause: 'inversions', patch: { inversions: all } };
+  if (!lacking(o)) return null;
   const zone = { from: 0, to: MAX_FRET };
   const wider = [4, 5, 6, 7].filter((limit) => limit > o.limit);
   const tries = [
@@ -167,12 +140,12 @@ export function sequenceFix(exercise, o) {
     ...wider.map((limit) => ['limit', { limit }]),
     ...wider.map((limit) => ['limit', { ...zone, limit }]),
   ];
-  const found = tries.find(([, patch]) => !lacking(exercise, { ...o, ...patch }));
+  const found = tries.find(([, patch]) => !lacking({ ...o, ...patch }));
   if (found) return { cause: found[0], patch: found[1] };
   return { cause: 'inversions', patch: { ...zone, limit: 7, inversions: all } };
 }
 
-// D. Aleatório. Os acordes que a escolha permite, cada um com os seus desenhos.
+// Treino livre. Os acordes que a escolha permite, cada um com os seus desenhos.
 // groups: nomes como '321'; limit: abertura por número de notas ({ 3: 4, 4: 6 }).
 export function randomPool({ roots, types, groups: chosen, inversions, tuning, limit, from, to }) {
   const pool = [];
