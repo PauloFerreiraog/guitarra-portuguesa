@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Guitarra Portuguesa: tríades e tétrades</title>
+  <meta name="description" content="Treino de tríades e tétrades na guitarra portuguesa.">
+  <meta name="theme-color" content="#101a30">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Guitarra Portuguesa <span>tríades e tétrades</span></h1>
+    <nav id="exercises" class="segmented" aria-label="Exercício">
+      <button type="button" data-value="A"><b>A</b> Pela escala</button>
+      <button type="button" data-value="B"><b>B</b> Pelas cordas</button>
+      <button type="button" data-value="C"><b>C</b> Ciclo</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="quick">
+      <label><span id="root-label">Tom</span><select id="root"></select></label>
+      <label>Acorde<select id="type"></select></label>
+      <label id="group-field">Cordas<select id="group"></select></label>
+      <div id="zone-field" class="zone">
+        <button type="button" id="zone-down" aria-label="Zona mais grave">◀ grave</button>
+        <output id="zone-label"></output>
+        <button type="button" id="zone-up" aria-label="Zona mais aguda">aguda ▶</button>
+      </div>
+    </div>
+
+    <section class="card" aria-label="Acorde atual">
+      <div class="chord-line">
+        <h2 id="chord" aria-live="polite"></h2>
+        <p id="counter"></p>
+      </div>
+      <p id="detail"></p>
+      <p id="next"></p>
+      <div class="beats">
+        <span id="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span id="beat-text"></span>
+      </div>
+    </section>
+
+    <div id="empty" class="notice" hidden>
+      <p id="empty-text"></p>
+      <button type="button" id="empty-fix" class="primary"></button>
+    </div>
+    <p id="missing" class="notice" hidden></p>
+
+    <div id="board-scroll" tabindex="0" role="region" aria-label="Escala">
+      <svg id="board" role="img"></svg>
+    </div>
+
+    <div class="legend">
+      <ul id="legend"></ul>
+      <button type="button" id="dots"></button>
+    </div>
+
+    <section class="metro" aria-label="Definições do metrónomo">
+      <div class="bpm">
+        <button type="button" id="bpm-down" aria-label="Menos 5 BPM">−</button>
+        <label><span><output id="bpm-value">80</output> BPM</span>
+          <input type="range" id="bpm" min="40" max="200" value="80">
+        </label>
+        <button type="button" id="bpm-up" aria-label="Mais 5 BPM">+</button>
+      </div>
+      <label class="inline">Muda a cada
+        <select id="bars">
+          <option value="1">1 compasso</option>
+          <option value="2" selected>2 compassos</option>
+          <option value="4">4 compassos</option>
+        </select>
+      </label>
+    </section>
+
+    <details id="options">
+      <summary>Opções</summary>
+      <div class="options-grid">
+        <label>Afinação
+          <select id="tuning">
+            <option value="lisboa">Lisboa</option>
+            <option value="coimbra">Coimbra</option>
+          </select>
+        </label>
+        <label>Abertura máxima
+          <select id="limit">
+            <option value="3">3 trastos</option>
+            <option value="4">4 trastos</option>
+            <option value="5">5 trastos</option>
+            <option value="6">6 trastos</option>
+            <option value="7">7 trastos</option>
+          </select>
+        </label>
+        <label>Nomes das notas
+          <select id="names">
+            <option value="solfejo">Dó Ré Mi</option>
+            <option value="letras">C D E</option>
+          </select>
+        </label>
+        <label data-only="C">Ciclo de
+          <select id="direction">
+            <option value="5">Quartas</option>
+            <option value="7">Quintas</option>
+          </select>
+        </label>
+        <label data-only="C">Inversões no ciclo
+          <select id="cmode">
+            <option value="proxima">Inversão mais próxima</option>
+            <option value="fixa">Mesma inversão sempre</option>
+          </select>
+        </label>
+        <label id="cinv-field">Inversão fixa<select id="cinv"></select></label>
+        <fieldset id="inversions"><legend>Inversões que entram</legend></fieldset>
+      </div>
+    </details>
+  </main>
+
+  <footer class="bar">
+    <div class="row">
+      <div id="practice" class="segmented" role="group" aria-label="Modo">
+        <button type="button" data-value="ver">Ver</button>
+        <button type="button" data-value="adivinhar">Adivinhar</button>
+      </div>
+      <button type="button" id="listen">Ouvir</button>
+      <button type="button" id="metronome" aria-pressed="false">Metrónomo ▶</button>
+    </div>
+    <div class="row nav">
+      <button type="button" id="prev">◀ Anterior</button>
+      <button type="button" id="reveal" class="primary">Mostrar</button>
+      <button type="button" id="forward">Seguinte ▶</button>
+    </div>
+  </footer>
+</body>
+</html>
