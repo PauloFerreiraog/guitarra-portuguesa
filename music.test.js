@@ -1,37 +1,37 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import {
+  answersFor,
   CHORDS,
-  ROOTS,
-  TUNINGS,
-  MAX_FRET,
-  DEFAULT_ZONE,
-  lacking,
-  sequenceFix,
-  groups,
-  chordSize,
-  spell,
-  noteName,
-  span,
-  voicings,
-  sequenceC,
-  randomPool,
-  randomStep,
-  randomFix,
-  playable,
-  cycleLimit,
   COMFORT_SPAN,
-  STRETCH_SPAN,
-  STRINGS,
-  pitchNames,
+  chordSize,
+  cycleLimit,
+  DEFAULT_ZONE,
+  groups,
+  isAnswer,
+  lacking,
+  MAX_FRET,
   noteAt,
   noteCells,
-  noteStep,
   noteFix,
-  isAnswer,
-  answersFor,
-  wrongFields,
+  noteName,
+  noteStep,
+  pitchNames,
+  playable,
+  ROOTS,
+  randomFix,
+  randomPool,
+  randomStep,
   renamed,
+  STRETCH_SPAN,
+  STRINGS,
+  sequenceC,
+  sequenceFix,
+  span,
+  spell,
+  TUNINGS,
+  voicings,
+  wrongFields,
 } from './music.js';
 
 const C = 0;
@@ -168,7 +168,8 @@ test('ciclo: inversão fixa e sem inversões', () => {
 
 // Gerador com semente (mulberry32), para os sorteios se repetirem.
 const seeded = (seed) => () => {
-  let t = (seed += 0x6d2b79f5);
+  seed += 0x6d2b79f5;
+  let t = seed;
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -230,7 +231,10 @@ test('treino livre: cada acorde sai com a mesma frequência, tenha muitos ou pou
 test('treino livre: um só acorde nunca repete o desenho; 1 e 0 desenhos', () => {
   const one = randomPool({ ...params, roots: [C], types: ['maj'], from: 0, to: 22, inversions: [0, 1, 2] });
   const seen = draw(one, 300);
-  seen.forEach((s, i) => i && assert.notEqual(id(s), id(seen[i - 1])));
+  for (let i = 1; i < seen.length; i++) {
+    const s = seen[i];
+    assert.notEqual(id(s), id(seen[i - 1]));
+  }
   const single = randomPool({ ...params, roots: [C], types: ['maj'], groups: ['321'], inversions: [2], from: 3, to: 5 });
   assert.equal(new Set(draw(single, 5).map(id)).size, 1);
   assert.deepEqual(randomPool({ ...params, roots: [] }), []);
@@ -240,7 +244,10 @@ test('treino livre: um só acorde nunca repete o desenho; 1 e 0 desenhos', () =>
 test('treino livre: acordes enarmónicos não repetem o mesmo desenho seguido', () => {
   const pool = randomPool({ ...params, roots: [C, 4, 8], types: ['aug'], from: 0, to: 22, inversions: [0, 1, 2] });
   const seen = draw(pool, 2000);
-  seen.forEach((s, i) => i && assert.notEqual(`${s.v.group}|${s.v.frets}`, `${seen[i - 1].v.group}|${seen[i - 1].v.frets}`));
+  for (let i = 1; i < seen.length; i++) {
+    const s = seen[i];
+    assert.notEqual(`${s.v.group}|${s.v.frets}`, `${seen[i - 1].v.group}|${seen[i - 1].v.frets}`);
+  }
 });
 
 test('treino livre: a correção de 0 desenhos resolve a causa', () => {
@@ -444,7 +451,10 @@ test('campos errados: comparados com o nome certo mais parecido entre os que se 
 
 test('sem repetição seguida', () => {
   let seed = 7;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
   const params = { tuning: 'lisboa', strings: [1, 4], from: 0, to: 2 };
   let previous = null;
   for (let i = 0; i < 500; i++) {
@@ -507,13 +517,19 @@ test('Acordes: em todos os tipos, tons, grupos, inversões e afinações nenhum 
         assert.ok(Math.max(...stopped) - Math.min(...stopped) + 1 <= 4, where);
         if (frets.includes(0)) assert.ok(Math.max(...frets) <= 5, where);
         assert.equal(group.length, intervals.length, where);
-        group.forEach((s, i) => i && assert.equal(s, group[i - 1] - 1, where));
+        for (let i = 1; i < group.length; i++) {
+          const s = group[i];
+          assert.equal(s, group[i - 1] - 1, where);
+        }
         assert.deepEqual(
           midis,
           frets.map((f, i) => TUNINGS[tuning][group[i] - 1] + f),
           where,
         );
-        midis.forEach((m, i) => i && assert.ok(m > midis[i - 1], where));
+        for (let i = 1; i < midis.length; i++) {
+          const m = midis[i];
+          assert.ok(m > midis[i - 1], where);
+        }
         assert.deepEqual(midis.map((m) => m % 12).sort(), intervals.map((i) => (root + i) % 12).sort(), where);
         assert.equal(midis[0] % 12, (root + intervals[inv]) % 12, where);
       }
