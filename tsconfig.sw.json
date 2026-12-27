@@ -1,0 +1,6 @@
+{
+  // O service worker: tipos de WebWorker, sem os do DOM.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["es2022", "webworker"] },
+  "include": ["sw.js"]
+}

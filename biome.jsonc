@@ -7,7 +7,7 @@
   "javascript": { "formatter": { "quoteStyle": "single" } },
   // O formatador de CSS abria todas as regras de uma linha; o style.css só passa pelo lint.
   "css": { "formatter": { "enabled": false } },
-  "linter": { "enabled": true, "rules": { "recommended": true } },
+  "linter": { "enabled": true, "rules": { "preset": "recommended" } },
   "assist": { "enabled": true },
   "overrides": [
     {

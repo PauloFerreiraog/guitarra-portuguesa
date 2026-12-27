@@ -1,0 +1,6 @@
+{
+  // A página.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["es2022", "dom", "dom.iterable"] },
+  "include": ["app.js", "music.js"]
+}

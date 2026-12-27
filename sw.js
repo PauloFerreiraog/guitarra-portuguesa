@@ -10,6 +10,10 @@
 //   continua e serve a abertura seguinte.
 //
 // Mudar VERSION quando este ficheiro mudar. Os outros ficheiros chegam sem isso.
+// Os tipos do DOM não entram aqui (tsconfig.sw.json): `self` é o do service worker.
+const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
+/** @typedef {{ signature: string, files: Map<string, Response> }} Snapshot */
+
 const VERSION = 'v11';
 const PREFIX = 'guitarra-portuguesa-';
 const CACHE = PREFIX + VERSION;
@@ -26,6 +30,7 @@ const FILES = [
 ];
 const MARK = 'assinatura';
 const LIMIT = 3000;
+/** @type {Map<string, Promise<Snapshot | null>>} */
 const pins = new Map(); // id da página -> conjunto com que abriu
 
 const download = () =>
@@ -38,6 +43,7 @@ const download = () =>
   );
 
 // Pelo conteúdo e não pelo ETag: o Pages muda os ETag todos em cada publicação.
+/** @param {{ body: ArrayBuffer }[]} set */
 async function sign(set) {
   const hashes = await Promise.all(set.map(async ({ body }) => new Uint8Array(await crypto.subtle.digest('SHA-256', body))));
   return hashes.map((h) => Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('')).join('.');
@@ -46,17 +52,22 @@ async function sign(set) {
 const ours = async () => (await caches.keys()).filter((k) => k.startsWith(`${CACHE}-`)).sort();
 
 // O conjunto completo mais recente, ou null.
+/** @returns {Promise<Snapshot | null>} */
 async function stored() {
   for (const name of (await ours()).reverse()) {
     const cache = await caches.open(name);
     const [mark, ...responses] = await Promise.all([MARK, ...FILES].map((key) => cache.match(key)));
     if (mark && responses.every(Boolean)) {
-      return { signature: await mark.text(), files: new Map(FILES.map((file, i) => [file, responses[i]])) };
+      return { signature: await mark.text(), files: new Map(FILES.map((file, i) => [file, /** @type {Response} */ (responses[i])])) };
     }
   }
   return null;
 }
 
+/**
+ * @param {string} name
+ * @param {Snapshot} snapshot
+ */
 async function save(name, { signature, files }) {
   try {
     const cache = await caches.open(name);
@@ -75,6 +86,7 @@ async function refresh() {
   const signature = await sign(set);
   if (signature !== (await sign(await download()))) throw new Error('publicação a meio');
   // no-store: com o max-age do Pages, o browser reutilizava um app.js antigo sem perguntar aqui.
+  /** @type {Map<string, Response>} */
   const files = new Map(
     set.map(({ file, headers, body }) => {
       const own = new Headers(headers);
@@ -88,41 +100,45 @@ async function refresh() {
   return snapshot;
 }
 
+/** @param {Promise<Snapshot>} fresh */
 async function choose(fresh) {
   const saved = await stored();
   if (!saved) return fresh;
   return Promise.race([
     fresh.catch(() => saved),
-    new Promise((resolve) => {
-      setTimeout(resolve, LIMIT, saved);
-    }),
+    /** @type {Promise<Snapshot>} */
+    (
+      new Promise((resolve) => {
+        setTimeout(resolve, LIMIT, saved);
+      })
+    ),
   ]);
 }
 
-self.addEventListener('install', (event) => {
+sw.addEventListener('install', (event) => {
   event.waitUntil(
     refresh()
       .then(stored)
       .then((saved) => {
         if (!saved) throw new Error('nada guardado');
-        return self.skipWaiting();
+        return sw.skipWaiting();
       }),
   );
 });
 
-self.addEventListener('activate', (event) => {
+sw.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
       // Só apaga caches desta app: a origem é partilhada com outros sites do mesmo utilizador.
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && !k.startsWith(`${CACHE}-`)).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
+      .then(() => sw.clients.claim()),
   );
 });
 
-self.addEventListener('fetch', (event) => {
+sw.addEventListener('fetch', (event) => {
   const { request } = event;
-  const { scope } = self.registration;
+  const { scope } = sw.registration;
   if (request.method !== 'GET' || !request.url.startsWith(scope)) return;
   const file = request.url.slice(scope.length).split(/[?#]/)[0] || 'index.html';
   if (!FILES.includes(file)) return;
@@ -135,13 +151,13 @@ self.addEventListener('fetch', (event) => {
   } else {
     snapshot = pins.get(event.clientId) ?? stored();
   }
-  event.respondWith(snapshot.catch(() => null).then((s) => s?.files.get(file).clone() ?? fetch(request)));
+  event.respondWith(snapshot.catch(() => null).then((s) => (s ? /** @type {Response} */ (s.files.get(file)).clone() : fetch(request))));
 });
 
 // A página pergunta com que assinatura abriu ('versao') e qual é a publicada ('procurar').
-self.addEventListener('message', (event) => {
+sw.addEventListener('message', (event) => {
   const [port] = event.ports;
-  const snapshot = event.data === 'procurar' ? refresh() : Promise.resolve(pins.get(event.source.id) ?? stored());
+  const snapshot = event.data === 'procurar' ? refresh() : Promise.resolve(pins.get(/** @type {Client} */ (event.source).id) ?? stored());
   event.waitUntil(
     snapshot
       .then(
