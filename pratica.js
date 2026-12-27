@@ -44,6 +44,24 @@ function nextText(step, next) {
   return `A seguir: ${parts.join(' · ') || 'outra posição'}`;
 }
 
+// Em "Notas" e "Acordes" o detalhe é o resultado e fica junto das respostas, por baixo da escala;
+// a tocar, é a inversão e fica colado ao nome.
+function placeDetail() {
+  const detail = $('detail');
+  if (!asking()) {
+    if (detail.parentElement !== $('card')) $('card').append(detail);
+  } else if (detail.parentElement !== $('after')) $('next').before(detail);
+}
+
+// O CSS calcula o tamanho do nome pelo número de letras: o total numa linha, ou o da palavra maior em coluna.
+/** @param {string} title */
+function setTitle(title) {
+  const chord = $('chord');
+  chord.textContent = title;
+  chord.style.setProperty('--letters', String(title.length));
+  chord.style.setProperty('--word', String(Math.max(...title.split(' ').map((w) => w.length))));
+}
+
 export function render() {
   if ($('play').hidden) renderChoose();
   else renderPlay();
@@ -59,12 +77,13 @@ function renderPlay() {
   $('prev').hidden = asking();
   $('board').setAttribute('role', finding() ? 'group' : 'img');
   $('open').toggleAttribute('aria-hidden', !finding());
+  placeDetail();
   if (asking()) return renderQuiz(current());
   const random = free();
   const count = random ? total() : sessao.steps.length;
   const next = count > 1 ? /** @type {Step} */ (sessao.steps[(sessao.index + 1) % sessao.steps.length]) : null;
 
-  $('chord').textContent = chordName(step);
+  setTitle(chordName(step));
   // As cordas só se escrevem quando o desenho não as mostra.
   $('detail').textContent = !step.v ? 'Sem desenho nesta abertura' : INVERSIONS[step.v.inv] + (sessao.revealed ? '' : ` · ${stringsText(step.v.group)}`);
   $('next').textContent = nextText(step, next);
@@ -96,7 +115,7 @@ function otherNames(step) {
 
 /** @param {Step | Cell | Where | null} step */
 function renderQuiz(step) {
-  $('chord').textContent = questionText(step);
+  setTitle(questionText(step));
   const progress = finding()
     ? `${sessao.quiz.done ? /** @type {Where} */ (step).cells.length : sessao.quiz.found.size} de ${/** @type {Where} */ (step).cells.length}`
     : '';

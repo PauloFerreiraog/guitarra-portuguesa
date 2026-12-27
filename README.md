@@ -34,7 +34,7 @@ npm run check    # tudo o que se segue, por ordem
 | `npm run format` | Biome: corrige e formata |
 | `npm run types` | TypeScript só a verificar o JavaScript (JSDoc) |
 | `npm test` | testes de Node |
-| `npm run e2e` | testes no Chrome: a app nos três tamanhos, instalação e atualização |
+| `npm run e2e` | testes no Chrome: a app nos três tamanhos, disposição, instalação e atualização |
 
 Os testes no Chrome também aceitam o endereço publicado: `npm run e2e -- https://exemplo.github.io/guitarra-portuguesa/` (o teste de atualização só corre localmente). As capturas ficam em `capturas/`.
 

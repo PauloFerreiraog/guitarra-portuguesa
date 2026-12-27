@@ -28,15 +28,23 @@ Cada grau tem forma e cor, e leva sempre texto (nota ou intervalo). Não há leg
 
 Helvetica ou Arial do sistema.
 
+No ecrã de prática o nome do acorde é o maior elemento, para se ler de uma estante: até 80 px, numa linha, e o tamanho desce só o que o comprimento do nome pedir (deitado, o tom numa linha e o tipo na outra). Inversão e cordas vêm coladas por baixo; "A seguir" é pequeno e cinzento. A pergunta de "Notas" e "Acordes" é um título (cerca de 30 px), e o resultado vem a negrito. Todos os tamanhos têm um teto pela largura e pela altura, para o texto grande do sistema não cortar nada.
+
 ## Disposição
 
-Uma coluna em todos os ecrãs.
+Uma coluna em todos os ecrãs, menos no telemóvel deitado.
 
 **Escolher:** "Treino livre", "Ciclo de quintas", "Notas" e "Acordes" em separadores (2 por 2 abaixo de 520 px), os parâmetros do escolhido, "Do trasto" e "Ao trasto" (partilhados pelos quatro), "Definições" recolhidas (afinação, nomes, texto nas marcas) e "Começar" fixo em baixo, à largura toda. Não há nada de instalação desenhado no site: quem a mostra é a janela nativa do browser. Quando falta algum desenho, um só aviso diz porquê e tem o botão que resolve.
 
-**A praticar:** acorde e inversão, braço, uma barra com Terminar, Ouvir, Anterior e Seguinte (ou Mostrar).
+**Ecrã de prática:** um só bloco ao centro, com o espaço livre por fora (acima dele e acima da barra); em ecrãs largos tem no máximo 960 px e a barra 640 px. A barra fica em baixo, ao alcance do polegar.
 
-**A responder ("Notas", "Acordes"):** pergunta, resultado e contador; escala; botões de resposta; a mesma barra, sem Anterior. Telemóvel deitado: escala à esquerda, pergunta e respostas ao lado.
+- **A tocar:** acorde, inversão e cordas; escala; "A seguir". Barra com Terminar, Ouvir, Anterior e Seguinte (ou Mostrar).
+- **A responder ("Notas", "Acordes"):** pergunta; escala, com o contador pequeno por baixo; resultado, encostado às respostas; botões de resposta; a mesma barra, sem Anterior.
+- **Telemóvel deitado, a tocar:** o acorde numa coluna à esquerda, ao meio da altura, e a escala ao lado com a altura toda. Com o acorde por cima a escala perdia um terço da altura (170 px em vez de 255 px num ecrã de 865x320).
+- **Telemóvel deitado, a responder:** escala à esquerda; pergunta, resultado e respostas ao lado.
+- **Telemóvel baixo em pé** (até 640 px): respostas mais juntas; só elas deslizam, se ainda não couberem.
+
+Nada salta: o nome, o resultado e "A seguir" têm a altura reservada, e a barra tem largura fixa. Mostrar, responder ou passar ao seguinte não mexe na escala nem nos botões.
 
 ## Regras
 

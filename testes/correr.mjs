@@ -1,4 +1,4 @@
-// node testes/correr.mjs [URL | pasta] : os três conjuntos de testes de browser, uns atrás dos outros
+// node testes/correr.mjs [URL | pasta] : os quatro conjuntos de testes de browser, uns atrás dos outros
 // (cada um já corre em paralelo por dentro). Sem argumento serve a pasta do repositório.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +27,7 @@ let total = 0;
 /** @type {[string, string[][]][]} */
 const suites = [
   ['e2e.mjs', TAMANHOS.map((size) => [size, alvo])],
+  ['disposicao.mjs', [[alvo]]],
   ['instalar.mjs', [[alvo]]],
   // A atualização publica versões inventadas num servidor próprio: não se aplica ao site público.
   ['atualizar.mjs', /^https?:/.test(alvo) ? [] : [[alvo]]],
