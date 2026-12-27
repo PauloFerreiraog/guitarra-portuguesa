@@ -18,6 +18,12 @@ const shots = join(RAIZ, 'capturas', remote ? 'instalar-publico' : 'instalar');
 mkdirSync(shots, { recursive: true });
 const CACHE = `guitarra-portuguesa-${await versao(alvo)}-`;
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
+const ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
+// O Chrome do teste é o do computador: para ser um telemóvel emula o user agent e os client hints.
+const TELEMOVEL = {
+  userAgent: ANDROID,
+  userAgentMetadata: { mobile: true, platform: 'Android', platformVersion: '14', model: 'Pixel 8', architecture: '' },
+};
 let fails = 0;
 let oks = 0;
 
@@ -43,14 +49,20 @@ async function run([w, h]) {
   const browser = await puppeteer.launch({ executablePath: chrome(), args });
   /** @type {string[]} */
   const errors = [];
+  /**
+   * @typedef {{ ua?: string | typeof TELEMOVEL | null, standalone?: boolean, semDados?: boolean,
+   *   ecra?: import('puppeteer-core').Viewport }} Aparelho ua: null é o Chrome do computador, tal como é
+   */
   // Cada página num contexto próprio. Os eventos verdadeiros do Chrome são travados: só contam os simulados.
-  const open = async (/** @type {{ ua?: string, standalone?: boolean }} */ { ua, standalone } = {}) => {
+  const open = async (/** @type {Aparelho} */ { ua = TELEMOVEL, standalone, semDados, ecra = viewport } = {}) => {
     const context = await browser.createBrowserContext();
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => ['error', 'warn'].includes(m.type()) && errors.push(m.text()));
-    await page.setViewport(viewport);
-    if (ua) await page.setUserAgent(ua);
+    await page.setViewport(ecra);
+    if (typeof ua === 'string') await page.setUserAgent({ userAgent: ua });
+    else if (ua) await page.setUserAgent(ua);
+    if (semDados) await page.evaluateOnNewDocument(() => Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => undefined }));
     await page.evaluateOnNewDocument((standalone) => {
       /** @type {Marcas} */ (window).__prompts = 0;
       addEventListener('unhandledrejection', (e) => console.error('unhandledrejection', String(e.reason)));
@@ -135,7 +147,7 @@ async function run([w, h]) {
   const ratios = (/** @type {string} */ f) =>
     new Set(man.shots.filter((/** @type {Captura} */ s) => s.form_factor === f).map((/** @type {Captura} */ s) => (s.width / s.height).toFixed(4))).size;
   check(
-    man.shots.every(fit) && ratios('narrow') === 1 && ratios('wide') === 1,
+    man.shots.every(fit) && ratios('narrow') === 1 && man.shots.every((/** @type {Captura} */ s) => s.form_factor === 'narrow'),
     `capturas dentro dos limites ${man.shots.map((/** @type {Captura} */ s) => s.real)}`,
   );
   check(
@@ -256,6 +268,29 @@ async function run([w, h]) {
   check(errors.length === n && !(await page.$('#install, dialog')), 'iPhone: sem erros, sem botão nem diálogo');
   await page.close();
 
+  // Computador e telemóvel: conta o aparelho que o browser diz ser, não o ecrã.
+  const computador = { width: w, height: h, isMobile: false, hasTouch: false };
+  /** @type {[string, Aparelho, number][]} */
+  const aparelhos = [
+    ['telemóvel', {}, 1],
+    ['computador', { ua: null, ecra: computador }, 0],
+    ['computador com ecrã tátil', { ua: null, ecra: { ...computador, hasTouch: true } }, 0],
+    ['computador com a janela estreita', { ua: null, ecra: { ...computador, width: 375, height: 812 } }, 0],
+    ['sem userAgentData, user agent Android', { ua: ANDROID, semDados: true }, 1],
+    ['sem userAgentData, computador', { ua: null, semDados: true }, 0],
+    ['Android que se diz não móvel (tablet)', { ua: { ...TELEMOVEL, userAgentMetadata: { ...TELEMOVEL.userAgentMetadata, mobile: false } } }, 0],
+  ];
+  for (const [name, device, expected] of aparelhos) {
+    page = await open(device);
+    const prevented = await offer(page);
+    await tap(page, '#exercises [data-value="ciclo"]');
+    await tap(page, '#start');
+    await exit(page);
+    const calls = await prompts(page);
+    check(prevented && calls === expected, `${name}: preventDefault ${prevented}, prompt() ${calls} vez(es)`);
+    await page.close();
+  }
+
   // Sem rede.
   const off = await open();
   await stop();
@@ -282,6 +317,7 @@ async function run([w, h]) {
   const realErrors = [];
   p.on('pageerror', (e) => realErrors.push(String(e)));
   await p.setViewport(viewport);
+  await p.setUserAgent(TELEMOVEL);
   await p.evaluateOnNewDocument(() =>
     addEventListener('beforeinstallprompt', (e) => {
       const marcas = /** @type {Marcas} */ (window);
@@ -332,6 +368,32 @@ async function run([w, h]) {
     `prompt() verdadeiro a partir do toque: ${JSON.stringify(got)} ${realErrors}`,
   );
   await real.close();
+  // O mesmo evento verdadeiro num computador: travado, e o toque não abre nada.
+  const desktop = await puppeteer.launch({ executablePath: chrome(), args });
+  const d = await desktop.newPage();
+  await d.setViewport(computador);
+  await d.evaluateOnNewDocument(() =>
+    addEventListener('beforeinstallprompt', (e) => {
+      const marcas = /** @type {Marcas} */ (window);
+      const event = /** @type {NonNullable<Marcas['__real']>} */ (e);
+      marcas.__real = event;
+      event.prompt = () => {
+        marcas.__called = (marcas.__called || 0) + 1;
+        return Promise.resolve();
+      };
+    }),
+  );
+  await d.goto(url, { waitUntil: 'networkidle0' });
+  await d.waitForFunction(() => !!(/** @type {Marcas} */ (window).__real), { timeout: 30000 }).catch(() => {});
+  await d.click('#start');
+  await d.click('#exit');
+  const seen = await d.evaluate(() => ({
+    fired: !!(/** @type {Marcas} */ (window).__real),
+    prevented: /** @type {Marcas} */ (window).__real?.defaultPrevented,
+    called: /** @type {Marcas} */ (window).__called ?? 0,
+  }));
+  check(seen.fired && seen.prevented && seen.called === 0, `computador, evento verdadeiro: travado e sem prompt() ${JSON.stringify(seen)}`);
+  await desktop.close();
   // Controlo: sem toque o mesmo prompt() verdadeiro é recusado, logo a verificação acima distingue.
   const control = await puppeteer.launch({ executablePath: chrome(), args });
   const c = await control.newPage();

@@ -22,7 +22,6 @@
       "type": "image/png",
       "form_factor": "narrow",
       "label": "A praticar, com o desenho do acorde na escala"
-    },
-    { "src": "screenshot-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "A praticar no computador" }
+    }
   ]
 }
