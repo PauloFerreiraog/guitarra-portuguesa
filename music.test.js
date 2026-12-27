@@ -1,9 +1,37 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CHORDS, ROOTS, TUNINGS, MAX_FRET, DEFAULT_ZONE, lacking, sequenceFix, groups, chordSize, spell, noteName, span,
-  voicings, sequenceC, randomPool, randomStep, randomFix, playable, cycleLimit, COMFORT_SPAN, STRETCH_SPAN,
-  STRINGS, pitchNames, noteAt, noteCells, noteStep, noteFix, isAnswer, answersFor, wrongFields, renamed,
+  CHORDS,
+  ROOTS,
+  TUNINGS,
+  MAX_FRET,
+  DEFAULT_ZONE,
+  lacking,
+  sequenceFix,
+  groups,
+  chordSize,
+  spell,
+  noteName,
+  span,
+  voicings,
+  sequenceC,
+  randomPool,
+  randomStep,
+  randomFix,
+  playable,
+  cycleLimit,
+  COMFORT_SPAN,
+  STRETCH_SPAN,
+  STRINGS,
+  pitchNames,
+  noteAt,
+  noteCells,
+  noteStep,
+  noteFix,
+  isAnswer,
+  answersFor,
+  wrongFields,
+  renamed,
 } from './music.js';
 
 const C = 0;
@@ -12,12 +40,18 @@ const G = 7;
 const TOP = [3, 2, 1];
 const frets = (list) => list.map((v) => v.frets.join('-'));
 const base = { root: C, type: 'maj', group: TOP, tuning: 'lisboa', limit: 4 };
-const names = (root, type) => spell(root, type).map((n) => noteName(n, 'letras')).join(' ');
+const names = (root, type) =>
+  spell(root, type)
+    .map((n) => noteName(n, 'letras'))
+    .join(' ');
 
 test('1. Dó maior, cordas 3-2-1, limite 4', () => {
   const list = voicings(base);
   assert.deepEqual(frets(list), ['3-3-5', '8-7-8', '12-10-13', '15-15-17', '20-19-20']);
-  assert.deepEqual(list.map((v) => v.inv), [2, 0, 1, 2, 0]);
+  assert.deepEqual(
+    list.map((v) => v.inv),
+    [2, 0, 1, 2, 0],
+  );
 });
 
 test('2. Dó maior, cordas 6-5-4', () => {
@@ -36,7 +70,9 @@ test('3. Dó maj7, cordas 4-3-2-1, fundamental', () => {
 
 test('4. ciclos de quintas e quartas, pelos 12 tons', () => {
   const cycle = (direction) =>
-    sequenceC({ ...base, direction }).map((s) => ROOTS[s.root]).join(' ');
+    sequenceC({ ...base, direction })
+      .map((s) => ROOTS[s.root])
+      .join(' ');
   assert.equal(cycle(5), 'C F Bb Eb Ab Db F# B E A D G');
   assert.equal(cycle(7), 'C G D A E B F# Db Ab Eb Bb F');
 });
@@ -64,7 +100,7 @@ test('6. as notas nos trastos são as do acorde, na ordem da inversão', () => {
               assert.ok(f >= 0 && f <= MAX_FRET);
               const midi = TUNINGS[tuning][group[i] - 1] + f;
               assert.equal(midi, v.midis[i]);
-              assert.equal(v.tones[i], (intervals.indexOf((midi - root + 120) % 12)));
+              assert.equal(v.tones[i], intervals.indexOf((midi - root + 120) % 12));
               if (i) assert.ok(midi > v.midis[i - 1]);
             });
             assert.equal(v.inv, v.tones[0]);
@@ -100,8 +136,7 @@ test('contagens de desenhos móveis que passam cada limite', () => {
       for (const group of groups(size)) {
         for (let inv = 0; inv < size; inv++) {
           // Há algum desenho móvel desta forma que caiba no limite?
-          const fits = ROOTS.some((_, root) => voicings({ root, type, group, inversions: [inv], limit })
-            .some((v) => v.frets.every((f) => f > 0)));
+          const fits = ROOTS.some((_, root) => voicings({ root, type, group, inversions: [inv], limit }).some((v) => v.frets.every((f) => f > 0)));
           if (fits) n++;
         }
       }
@@ -109,7 +144,10 @@ test('contagens de desenhos móveis que passam cada limite', () => {
     return n;
   };
   // Só com posições fechadas as tétrades davam 11 formas em 4 trastos e 32 em 5.
-  assert.deepEqual([4, 5].map((l) => count(4, l)), [37, 56]);
+  assert.deepEqual(
+    [4, 5].map((l) => count(4, l)),
+    [37, 56],
+  );
   assert.equal(count(3, 4), 41);
 });
 
@@ -142,8 +180,14 @@ const draw = (pool, n, random = seeded(1)) => {
 };
 const id = (s) => `${s.root}|${s.type}|${s.v.group}|${s.v.frets}`;
 const params = {
-  roots: [C, F, G], types: ['maj', 'm7'], groups: ['321', '432', '4321'], inversions: [0, 2],
-  tuning: 'lisboa', limit: { 3: 4, 4: 6 }, from: 3, to: 15,
+  roots: [C, F, G],
+  types: ['maj', 'm7'],
+  groups: ['321', '432', '4321'],
+  inversions: [0, 2],
+  tuning: 'lisboa',
+  limit: { 3: 4, 4: 6 },
+  from: 3,
+  to: 15,
 };
 
 test('treino livre: respeita todos os parâmetros, não repete e chega a todos os desenhos', () => {
@@ -163,8 +207,7 @@ test('treino livre: respeita todos os parâmetros, não repete e chega a todos o
 });
 
 test('treino livre: o limite é o do tamanho do acorde e a zona inclui os extremos', () => {
-  const spans = (limit) => randomPool({ ...params, from: 0, to: 22, limit })
-    .flatMap((c) => c.shapes.map((v) => [v.group.length, span(v.frets)]));
+  const spans = (limit) => randomPool({ ...params, from: 0, to: 22, limit }).flatMap((c) => c.shapes.map((v) => [v.group.length, span(v.frets)]));
   const list = spans({ 3: 3, 4: 7 });
   assert.ok(list.every(([n, s]) => s <= (n === 3 ? 3 : 7)));
   assert.ok(list.some(([n, s]) => n === 4 && s > 3)); // as tétrades usam o seu próprio limite
@@ -174,8 +217,11 @@ test('treino livre: o limite é o do tamanho do acorde e a zona inclui os extrem
 
 test('treino livre: cada acorde sai com a mesma frequência, tenha muitos ou poucos desenhos', () => {
   const shape = voicings(base);
-  const pool = [{ root: 0, type: 'maj', shapes: shape.slice(0, 1) }, { root: 5, type: 'maj', shapes: voicings({ ...base, root: 5 }) },
-    { root: 7, type: 'maj', shapes: voicings({ ...base, root: 7 }) }];
+  const pool = [
+    { root: 0, type: 'maj', shapes: shape.slice(0, 1) },
+    { root: 5, type: 'maj', shapes: voicings({ ...base, root: 5 }) },
+    { root: 7, type: 'maj', shapes: voicings({ ...base, root: 7 }) },
+  ];
   const counts = {};
   for (const s of draw(pool, 6000)) counts[s.root] = (counts[s.root] ?? 0) + 1;
   for (const n of Object.values(counts)) assert.ok(Math.abs(n - 2000) < 150, String(n));
@@ -220,7 +266,10 @@ test('treino livre: qualquer escolha de um só acorde, grupo e inversão tem cor
   for (const type of Object.keys(CHORDS)) {
     for (const group of groups(chordSize(type))) {
       for (let inv = 0; inv < chordSize(type); inv++) {
-        for (const [from, to] of [[0, 22], [7, 7]]) {
+        for (const [from, to] of [
+          [0, 22],
+          [7, 7],
+        ]) {
           const p = { ...params, roots: [C], types: [type], groups: [group.join('')], inversions: [inv], from, to, limit: { 3: 3, 4: 3 } };
           if (randomPool(p).length) continue;
           assert.ok(randomPool({ ...p, ...randomFix(p).patch }).length, `${type} ${group} ${inv} ${from}`);
@@ -244,7 +293,10 @@ test('a zona vale para o ciclo (nas duas formas) e o treino livre; o ciclo come�
   const o = { ...zoned, from: 5, to: 12 };
   for (const mode of ['proxima', 'fixa']) {
     const steps = sequenceC({ ...o, mode, inversion: 0 });
-    assert.ok(steps.every((s) => !s.v || inside(s.v, 5, 12)), mode);
+    assert.ok(
+      steps.every((s) => !s.v || inside(s.v, 5, 12)),
+      mode,
+    );
     assert.deepEqual(steps[0].v, voicings({ ...o, inversions: mode === 'fixa' ? [0] : o.inversions })[0]);
   }
   assert.equal(sequenceC(o)[0].v.frets.join('-'), '8-7-8');
@@ -307,18 +359,33 @@ test('nome de cada casa nas duas afinações', () => {
 
 test('todas as casas de uma nota', () => {
   const all = { tuning: 'lisboa', strings: STRINGS, from: 0, to: 12 };
-  const where = (params, pc) => noteStep(params, 'onde', null, () => 0).cells.length
-    && noteCells(params).filter((c) => c.pc === pc).map((c) => `${c.string}:${c.fret}`);
+  const where = (params, pc) =>
+    noteStep(params, 'onde', null, () => 0).cells.length &&
+    noteCells(params)
+      .filter((c) => c.pc === pc)
+      .map((c) => `${c.string}:${c.fret}`);
   assert.deepEqual(where(all, 6), ['1:7', '2:9', '3:2', '4:7', '5:9', '6:4']);
   // Corda solta só conta se o "Do trasto" for 0; o 12 repete-a.
-  assert.deepEqual(where(all, 11).filter((c) => c.startsWith('1:')), ['1:0', '1:12']);
-  assert.deepEqual(where({ ...all, from: 1 }, 11).filter((c) => c.startsWith('1:')), ['1:12']);
+  assert.deepEqual(
+    where(all, 11).filter((c) => c.startsWith('1:')),
+    ['1:0', '1:12'],
+  );
+  assert.deepEqual(
+    where({ ...all, from: 1 }, 11).filter((c) => c.startsWith('1:')),
+    ['1:12'],
+  );
   for (let pc = 0; pc < 12; pc++) {
     for (const tuning of Object.keys(TUNINGS)) {
       const found = noteCells({ ...all, tuning, to: MAX_FRET }).filter((c) => c.pc === pc);
-      const expected = STRINGS.flatMap((s) => Array.from({ length: MAX_FRET + 1 }, (_, f) => f)
-        .filter((f) => (TUNINGS[tuning][s - 1] + f) % 12 === pc).map((f) => `${s}:${f}`));
-      assert.deepEqual(found.map((c) => `${c.string}:${c.fret}`), expected);
+      const expected = STRINGS.flatMap((s) =>
+        Array.from({ length: MAX_FRET + 1 }, (_, f) => f)
+          .filter((f) => (TUNINGS[tuning][s - 1] + f) % 12 === pc)
+          .map((f) => `${s}:${f}`),
+      );
+      assert.deepEqual(
+        found.map((c) => `${c.string}:${c.fret}`),
+        expected,
+      );
     }
   }
   assert.ok(noteCells({ ...all, naturals: true }).every((c) => pitchNames(c.pc).length === 1));
@@ -419,8 +486,13 @@ test('regra de tocável: até 4 trastos; com cordas soltas, nada acima do 5', ()
 const STRICT = { 3: COMFORT_SPAN, 4: COMFORT_SPAN };
 const everyGroup = [...groups(3), ...groups(4)].map((g) => g.join(''));
 const everything = {
-  roots: ROOTS.map((_, i) => i), types: Object.keys(CHORDS), groups: everyGroup, inversions: [0, 1, 2, 3],
-  limit: STRICT, from: 0, to: MAX_FRET,
+  roots: ROOTS.map((_, i) => i),
+  types: Object.keys(CHORDS),
+  groups: everyGroup,
+  inversions: [0, 1, 2, 3],
+  limit: STRICT,
+  from: 0,
+  to: MAX_FRET,
 };
 
 test('Acordes: em todos os tipos, tons, grupos, inversões e afinações nenhum desenho viola a regra', () => {
@@ -436,7 +508,11 @@ test('Acordes: em todos os tipos, tons, grupos, inversões e afinações nenhum 
         if (frets.includes(0)) assert.ok(Math.max(...frets) <= 5, where);
         assert.equal(group.length, intervals.length, where);
         group.forEach((s, i) => i && assert.equal(s, group[i - 1] - 1, where));
-        assert.deepEqual(midis, frets.map((f, i) => TUNINGS[tuning][group[i] - 1] + f), where);
+        assert.deepEqual(
+          midis,
+          frets.map((f, i) => TUNINGS[tuning][group[i] - 1] + f),
+          where,
+        );
         midis.forEach((m, i) => i && assert.ok(m > midis[i - 1], where));
         assert.deepEqual(midis.map((m) => m % 12).sort(), intervals.map((i) => (root + i) % 12).sort(), where);
         assert.equal(midis[0] % 12, (root + intervals[inv]) % 12, where);
@@ -482,8 +558,7 @@ test('não falta nenhum desenho: os mesmos que experimentando todos os trastos a
 });
 
 test('dim7 e 7 nas cordas 6-5-4-3 passam a ter desenhos', () => {
-  const count = (type) => ROOTS.reduce((n, _, root) => n
-    + voicings({ root, type, group: [6, 5, 4, 3], limit: 4, from: 0, to: 12 }).length, 0);
+  const count = (type) => ROOTS.reduce((n, _, root) => n + voicings({ root, type, group: [6, 5, 4, 3], limit: 4, from: 0, to: 12 }).length, 0);
   assert.equal(count('dim7'), 44);
   assert.equal(count('dom7'), 47);
 });
@@ -495,7 +570,10 @@ test('a correção de Acordes nunca alarga a abertura para lá de 4 e resulta se
         for (let root = 0; root < 12; root++) {
           const p = { ...everything, tuning: 'lisboa', roots: [root], types: [type], groups: [group.join('')], inversions: [inv], from: 7, to: 7 };
           const fix = randomFix(p, COMFORT_SPAN);
-          assert.deepEqual(Object.values(fix.patch.limit ?? STRICT).filter((l) => l > COMFORT_SPAN), []);
+          assert.deepEqual(
+            Object.values(fix.patch.limit ?? STRICT).filter((l) => l > COMFORT_SPAN),
+            [],
+          );
           assert.ok(randomPool({ ...p, ...fix.patch }).length, `${root} ${type} ${group} ${inv}`);
         }
       }

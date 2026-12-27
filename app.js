@@ -1,24 +1,56 @@
 import {
-  CHORDS, ROOTS, TUNINGS, MAX_FRET, INTERVAL_NAMES, groups, chordSize,
-  COMFORT_SPAN, STRETCH_SPAN, cycleLimit, DEFAULT_ZONE, spell, noteName, rootName, sequenceC, sequenceFix,
-  randomPool, randomStep, randomFix,
-  STRINGS, pitchNames, noteAt, noteCells, noteStep, noteFix, answersFor, wrongFields, renamed,
+  CHORDS,
+  ROOTS,
+  TUNINGS,
+  MAX_FRET,
+  INTERVAL_NAMES,
+  groups,
+  chordSize,
+  COMFORT_SPAN,
+  STRETCH_SPAN,
+  cycleLimit,
+  DEFAULT_ZONE,
+  spell,
+  noteName,
+  rootName,
+  sequenceC,
+  sequenceFix,
+  randomPool,
+  randomStep,
+  randomFix,
+  STRINGS,
+  pitchNames,
+  noteAt,
+  noteCells,
+  noteStep,
+  noteFix,
+  answersFor,
+  wrongFields,
+  renamed,
 } from './music.js';
 
 const $ = (id) => document.getElementById(id);
 const INVERSIONS = ['Fundamental', '1.ª inversão', '2.ª inversão', '3.ª inversão'];
 
 const state = {
-  exercise: 'livre', root: 0, type: 'maj', tuning: 'lisboa',
+  exercise: 'livre',
+  root: 0,
+  type: 'maj',
+  tuning: 'lisboa',
   group: { 3: 3, 4: 2 }, // índice em groups(); por defeito as cordas mais agudas
   limit: { 3: COMFORT_SPAN, 4: COMFORT_SPAN }, // abertura do treino livre
   cycleLimit: { 3: cycleLimit('maj'), 4: cycleLimit('maj7') },
   inversions: { 3: [0, 1, 2], 4: [0, 1, 2, 3] },
-  direction: 7, cmode: 'proxima', cinv: 0,
-  names: 'solfejo', dots: 'nota',
+  direction: 7,
+  cmode: 'proxima',
+  cinv: 0,
+  names: 'solfejo',
+  dots: 'nota',
   frets: { ...DEFAULT_ZONE }, // "Do trasto" e "Ao trasto": um só valor para os dois modos
   // Modo Notas.
-  ask: 'nome', noteset: 'todas', strings: [...STRINGS],
+  ask: 'nome',
+  noteset: 'todas',
+  strings: [...STRINGS],
   // Parâmetros do treino livre e do modo Acordes.
   random: {
     roots: ROOTS.map((_, i) => i),
@@ -131,9 +163,22 @@ function mark(tone, x, y, r) {
   const cls = `class="degree-${tone}"`;
   if (tone === 0) return `<rect ${cls} x="${x - r * 0.9}" y="${y - r * 0.9}" width="${r * 1.8}" height="${r * 1.8}" rx="${r * 0.22}"/>`;
   if (tone === 1) return `<circle ${cls} cx="${x}" cy="${y}" r="${r}"/>`;
-  const points = tone === 2
-    ? [[0, -1.12], [1.12, 0], [0, 1.12], [-1.12, 0]]
-    : [[-0.55, -0.96], [0.55, -0.96], [1.1, 0], [0.55, 0.96], [-0.55, 0.96], [-1.1, 0]];
+  const points =
+    tone === 2
+      ? [
+          [0, -1.12],
+          [1.12, 0],
+          [0, 1.12],
+          [-1.12, 0],
+        ]
+      : [
+          [-0.55, -0.96],
+          [0.55, -0.96],
+          [1.1, 0],
+          [0.55, 0.96],
+          [-0.55, 0.96],
+          [-1.1, 0],
+        ];
   return `<polygon ${cls} points="${points.map(([px, py]) => `${x + px * r},${y + py * r}`).join(' ')}"/>`;
 }
 
@@ -166,18 +211,27 @@ const fretX = (f, m) => (f - 0.5) * m.fret; // trasto 0 é desenhado na coluna f
 // Ordens duplas: 1 a 3 de aço em uníssono; 4 a 6 um bordão de bronze e a corda fina à oitava.
 function course(s, x1, x2, m, dim) {
   const y = stringY(s, m);
-  const wires = s >= 4
-    ? [[-2.5, 1 + (s - 3) * 0.5, '#555'], [2.5, 0.8, '#999']]
-    : [[-2, 0.8, '#777'], [2, 0.8, '#777']];
-  return wires.map(([offset, w, color]) =>
-    `<line x1="${x1}" x2="${x2}" y1="${y + offset}" y2="${y + offset}" stroke="${color}" stroke-width="${w}" opacity="${dim ? 0.25 : 0.95}"/>`).join('');
+  const wires =
+    s >= 4
+      ? [
+          [-2.5, 1 + (s - 3) * 0.5, '#555'],
+          [2.5, 0.8, '#999'],
+        ]
+      : [
+          [-2, 0.8, '#777'],
+          [2, 0.8, '#777'],
+        ];
+  return wires
+    .map(
+      ([offset, w, color]) =>
+        `<line x1="${x1}" x2="${x2}" y1="${y + offset}" y2="${y + offset}" stroke="${color}" stroke-width="${w}" opacity="${dim ? 0.25 : 0.95}"/>`,
+    )
+    .join('');
 }
 
 function dot(step, i, x, y, m) {
   const tone = step.v.tones[i];
-  const label = state.dots === 'nota'
-    ? noteName(spell(step.root, step.type)[tone], state.names)
-    : INTERVAL_NAMES[CHORDS[step.type].intervals[tone]];
+  const label = state.dots === 'nota' ? noteName(spell(step.root, step.type)[tone], state.names) : INTERVAL_NAMES[CHORDS[step.type].intervals[tone]];
   const font = Math.max(12, m.r * (label.length > 2 ? 0.78 : 0.98));
   return `<g class="dot">${mark(tone, x, y, m.r)}<text x="${x}" y="${y + 1}" style="font-size:${font}px">${label}</text></g>`;
 }
@@ -228,7 +282,7 @@ function hitCell(string, fret, x, y, width, height) {
 
 function drawBoard(step) {
   const m = metrics();
-  const group = notes() ? state.strings : step?.v?.group ?? (pooled() ? [] : groups(size())[state.group[size()]]);
+  const group = notes() ? state.strings : (step?.v?.group ?? (pooled() ? [] : groups(size())[state.group[size()]]));
   const dim = (s) => group.length > 0 && !group.includes(s);
   const marks = boardMarks(step);
   const openWidth = finding() ? 48 : OPEN_WIDTH;
@@ -239,7 +293,10 @@ function drawBoard(step) {
   // Fora da zona não se toca: fica sombreado.
   if (finding()) {
     const { from, to } = state.frets;
-    for (const [a, b] of [[0, from - 1], [to, m.last]]) {
+    for (const [a, b] of [
+      [0, from - 1],
+      [to, m.last],
+    ]) {
       if (b > a) board += `<rect class="outside" x="${a * m.fret}" y="0" width="${(b - a) * m.fret}" height="${bottom}"/>`;
     }
   }
@@ -259,8 +316,9 @@ function drawBoard(step) {
       const y = stringY(s, m);
       // No modo Notas o nome da corda solta seria a resposta: fica o número da corda.
       const name = notes() ? s : openName(TUNINGS[state.tuning][s - 1] % 12);
-      open += `<g opacity="${dim(s) ? 0.65 : 1}"><rect x="3" y="${y - 11}" width="32" height="22" fill="none"/>`
-        + `<text class="string-name" x="${center}" y="${y + 1}">${name}</text></g>`;
+      open +=
+        `<g opacity="${dim(s) ? 0.65 : 1}"><rect x="3" y="${y - 11}" width="32" height="22" fill="none"/>` +
+        `<text class="string-name" x="${center}" y="${y + 1}">${name}</text></g>`;
     }
   }
   for (const c of marks) {
@@ -279,7 +337,10 @@ function drawBoard(step) {
   }
   // Um redesenho não pode tirar o foco de quem joga com o teclado.
   const focused = document.activeElement?.dataset?.cell;
-  for (const [id, width, content] of [['open', openWidth, open], ['board', m.width, board]]) {
+  for (const [id, width, content] of [
+    ['open', openWidth, open],
+    ['board', m.width, board],
+  ]) {
     $(id).setAttribute('width', width);
     $(id).setAttribute('height', m.height);
     $(id).innerHTML = content;
@@ -357,8 +418,9 @@ function notice() {
     let [reason, label] = FIXES[cause];
     if (cause === 'zone') reason = `Nenhum desenho cabe ${zoneText()}.`;
     if (cause === 'limit') {
-      const values = [...new Set(state.random.types.map(chordSize))]
-        .map((size) => `${limitText(patch.limit[size])} nas ${size === 3 ? 'tríades' : 'tétrades'}`);
+      const values = [...new Set(state.random.types.map(chordSize))].map(
+        (size) => `${limitText(patch.limit[size])} nas ${size === 3 ? 'tríades' : 'tétrades'}`,
+      );
       label = `Abertura: ${values.join(' e ')}${'from' in patch ? ', em toda a escala' : ''}`;
     }
     return { reason, label, patch };
@@ -371,12 +433,9 @@ function notice() {
     return { reason: 'Nenhuma inversão está escolhida.', label: FIXES.inversions[1], patch };
   }
   const gaps = steps.filter((s) => !s.v).length;
-  const what = !steps.length ? 'Nenhum desenho cabe'
-    : `${gaps} dos 12 tons ${gaps === 1 ? 'fica' : 'ficam'} sem desenho`;
+  const what = !steps.length ? 'Nenhum desenho cabe' : `${gaps} dos 12 tons ${gaps === 1 ? 'fica' : 'ficam'} sem desenho`;
   const opening = `numa abertura de ${o.limit} trastos`;
-  const why = cause === 'zone' ? zoneText()
-    : cause === 'inversions' ? 'com estas inversões'
-      : 'from' in patch ? `${zoneText()} ${opening}` : opening;
+  const why = cause === 'zone' ? zoneText() : cause === 'inversions' ? 'com estas inversões' : 'from' in patch ? `${zoneText()} ${opening}` : opening;
   const everywhere = 'from' in patch ? ', em toda a escala' : '';
   let label = `Aumentar o limite para ${limitText(patch.limit)}${everywhere}`;
   if (cause === 'zone') label = FIXES.zone[1];
@@ -445,13 +504,13 @@ function renderPlay() {
 
   $('chord').textContent = chordName(step);
   // As cordas só se escrevem quando o desenho não as mostra.
-  $('detail').textContent = !step.v ? 'Sem desenho nesta abertura'
-    : INVERSIONS[step.v.inv] + (revealed ? '' : ` · ${stringsText(step.v.group)}`);
+  $('detail').textContent = !step.v ? 'Sem desenho nesta abertura' : INVERSIONS[step.v.inv] + (revealed ? '' : ` · ${stringsText(step.v.group)}`);
   $('next').textContent = nextText(step, next);
 
-  $('board').setAttribute('aria-label', step.v && revealed
-    ? step.v.frets.map((f, i) => `corda ${step.v.group[i]}, trasto ${f}`).join('; ')
-    : 'Desenho escondido');
+  $('board').setAttribute(
+    'aria-label',
+    step.v && revealed ? step.v.frets.map((f, i) => `corda ${step.v.group[i]}, trasto ${f}`).join('; ') : 'Desenho escondido',
+  );
 
   $('reveal').hidden = revealed || !step.v;
   $('listen').disabled = !step.v;
@@ -480,12 +539,10 @@ function chordOptions() {
   };
 }
 
-const questionText = (step) => (chords() ? 'Que acorde é este?'
-  : finding() ? `Onde está ${noteText(step.pc)}?` : 'Que nota é esta?');
+const questionText = (step) => (chords() ? 'Que acorde é este?' : finding() ? `Onde está ${noteText(step.pc)}?` : 'Que nota é esta?');
 
 function newQuestion(previous) {
-  const step = chords() ? randomStep(pool, previous, Math.random)
-    : noteStep(noteParams(), state.ask, previous, Math.random);
+  const step = chords() ? randomStep(pool, previous, Math.random) : noteStep(noteParams(), state.ask, previous, Math.random);
   steps = step ? [step] : [];
   index = 0;
   quiz = { done: null, counted: false, picks: {}, wrong: new Set(), found: new Set(), misses: new Set(), feedback: '', answer: null };
@@ -499,15 +556,25 @@ function buildAnswers() {
   const button = (field, value, label) => `<button type="button" data-field="${field}" data-value="${value}">${label}</button>`;
   const group = (field, label, buttons) => `<div class="answer-${field}" role="group" aria-label="${label}">${buttons.join('')}</div>`;
   if (notes()) {
-    const pcs = Array.from({ length: 12 }, (_, pc) => pc)
-      .filter((pc) => state.noteset !== 'naturais' || pitchNames(pc).length === 1);
-    $('answers').innerHTML = group('note', 'Notas', pcs.map((pc) => button('note', pc, noteText(pc))));
+    const pcs = Array.from({ length: 12 }, (_, pc) => pc).filter((pc) => state.noteset !== 'naturais' || pitchNames(pc).length === 1);
+    $('answers').innerHTML = group(
+      'note',
+      'Notas',
+      pcs.map((pc) => button('note', pc, noteText(pc))),
+    );
     return;
   }
   const label = { root: (v) => rootName(v, state.names), type: (v) => CHORDS[v].label, inv: (v) => SHORT_INVERSIONS[v] };
   // Um campo com uma só opção não se pergunta.
-  $('answers').innerHTML = Object.entries(chordOptions()).filter(([, values]) => values.length > 1)
-    .map(([field, values]) => group(field, FIELDS[field], values.map((v) => button(field, v, label[field](v)))))
+  $('answers').innerHTML = Object.entries(chordOptions())
+    .filter(([, values]) => values.length > 1)
+    .map(([field, values]) =>
+      group(
+        field,
+        FIELDS[field],
+        values.map((v) => button(field, v, label[field](v))),
+      ),
+    )
     .join('');
 }
 
@@ -591,7 +658,9 @@ function tapCell(key) {
 function otherNames(step) {
   if (!chords() || !quiz.done) return '';
   const others = answersFor(step.v).filter((a) => a.root !== quiz.answer.root || a.type !== quiz.answer.type);
-  return others.length ? `Também certo: ${others.map((a) => `${rootName(a.root, state.names)} (${a.inv ? SHORT_INVERSIONS[a.inv] : 'fund.'})`).join(', ')}` : '';
+  return others.length
+    ? `Também certo: ${others.map((a) => `${rootName(a.root, state.names)} (${a.inv ? SHORT_INVERSIONS[a.inv] : 'fund.'})`).join(', ')}`
+    : '';
 }
 
 function renderQuiz(step) {
@@ -612,15 +681,19 @@ function renderQuiz(step) {
   }
 
   // O leitor de ecrã ouve a posição, nunca o nome.
-  $('board').setAttribute('aria-label', finding() ? 'Escala: toca nas casas'
-    : notes() ? `Marca na corda ${step.string}, trasto ${step.fret}`
-      : step.v.frets.map((f, i) => `corda ${step.group[i]}, trasto ${f}`).join('; '));
+  $('board').setAttribute(
+    'aria-label',
+    finding()
+      ? 'Escala: toca nas casas'
+      : notes()
+        ? `Marca na corda ${step.string}, trasto ${step.fret}`
+        : step.v.frets.map((f, i) => `corda ${step.group[i]}, trasto ${f}`).join('; '),
+  );
 
   $('reveal').hidden = !!quiz.done;
   $('listen').disabled = !quiz.done; // antes de responder, o som daria a resposta
   $('prev').disabled = true;
-  const several = chords() ? total() > 1
-    : finding() ? new Set(noteStepPool().map((c) => c.pc)).size > 1 : noteStepPool().length > 1;
+  const several = chords() ? total() > 1 : finding() ? new Set(noteStepPool().map((c) => c.pc)).size > 1 : noteStepPool().length > 1;
   $('forward').disabled = !several;
 
   drawBoard(step);
@@ -665,7 +738,9 @@ function leave() {
   $('play').hidden = true;
   $('choose').hidden = false;
   render();
-  scrollers().forEach((el, i) => { el.scrollTop = chooseScroll[i]; });
+  scrollers().forEach((el, i) => {
+    el.scrollTop = chooseScroll[i];
+  });
   $('start').focus({ preventScroll: true });
   $('announce').textContent = 'Escolher o modo.';
 }
@@ -703,15 +778,19 @@ function reloadIfOutdated() {
 function fillChordControls() {
   const n = size();
   $('group').innerHTML = groups(n)
-    .map((g, i) => `<option value="${i}">${g.join('-')}</option>`).join('');
+    .map((g, i) => `<option value="${i}">${g.join('-')}</option>`)
+    .join('');
   $('group').value = state.group[n];
   $('limit').value = state.cycleLimit[n];
   $('cinv').innerHTML = INVERSIONS.slice(0, n)
-    .map((label, i) => `<option value="${i}">${label}</option>`).join('');
-  $('cinv').value = state.cinv = Math.min(state.cinv, n - 1);
-  $('inversions').innerHTML = '<legend>Inversões que entram</legend>' + INVERSIONS.slice(0, n)
-    .map((label, i) => `<label class="check"><input type="checkbox" value="${i}"${state.inversions[n].includes(i) ? ' checked' : ''}>${label}</label>`)
+    .map((label, i) => `<option value="${i}">${label}</option>`)
     .join('');
+  $('cinv').value = state.cinv = Math.min(state.cinv, n - 1);
+  $('inversions').innerHTML =
+    '<legend>Inversões que entram</legend>' +
+    INVERSIONS.slice(0, n)
+      .map((label, i) => `<label class="check"><input type="checkbox" value="${i}"${state.inversions[n].includes(i) ? ' checked' : ''}>${label}</label>`)
+      .join('');
 }
 
 // ---------- Parâmetros do treino livre ----------
@@ -741,8 +820,7 @@ function paramLabel(key, value) {
 
 function buildRandom() {
   for (const key of Object.keys(PARAMS)) {
-    $(`p-${key}`).querySelector('.chips').innerHTML = PARAMS[key]
-      .map((value) => `<button type="button" data-value="${value}"></button>`).join('');
+    $(`p-${key}`).querySelector('.chips').innerHTML = PARAMS[key].map((value) => `<button type="button" data-value="${value}"></button>`).join('');
   }
   for (const n of [3, 4]) $(`limit${n}`).innerHTML = $('limit').innerHTML;
 }
@@ -909,24 +987,55 @@ function option(id, apply) {
   });
 }
 
-option('root', (v) => { state.root = +v; });
-option('type', (v) => { state.type = v; fillChordControls(); });
-option('group', (v) => { state.group[size()] = +v; });
-option('tuning', (v) => { state.tuning = v; });
-option('limit', (v) => { state.cycleLimit[size()] = +v; });
+option('root', (v) => {
+  state.root = +v;
+});
+option('type', (v) => {
+  state.type = v;
+  fillChordControls();
+});
+option('group', (v) => {
+  state.group[size()] = +v;
+});
+option('tuning', (v) => {
+  state.tuning = v;
+});
+option('limit', (v) => {
+  state.cycleLimit[size()] = +v;
+});
 // A zona nunca fica ao contrário: o outro extremo acompanha.
-option('from', (v) => { state.frets.from = +v; state.frets.to = Math.max(state.frets.to, +v); });
-option('to', (v) => { state.frets.to = +v; state.frets.from = Math.min(state.frets.from, +v); });
-option('limit3', (v) => { state.limit[3] = +v; });
-option('limit4', (v) => { state.limit[4] = +v; });
-option('direction', (v) => { state.direction = +v; });
-option('cmode', (v) => { state.cmode = v; });
-option('cinv', (v) => { state.cinv = +v; });
+option('from', (v) => {
+  state.frets.from = +v;
+  state.frets.to = Math.max(state.frets.to, +v);
+});
+option('to', (v) => {
+  state.frets.to = +v;
+  state.frets.from = Math.min(state.frets.from, +v);
+});
+option('limit3', (v) => {
+  state.limit[3] = +v;
+});
+option('limit4', (v) => {
+  state.limit[4] = +v;
+});
+option('direction', (v) => {
+  state.direction = +v;
+});
+option('cmode', (v) => {
+  state.cmode = v;
+});
+option('cinv', (v) => {
+  state.cinv = +v;
+});
 option('inversions', () => {
   state.inversions[size()] = [...$('inversions').querySelectorAll('input:checked')].map((el) => +el.value);
 });
 
-onChange('names', (value) => { state.names = value; fillRoots(); render(); });
+onChange('names', (value) => {
+  state.names = value;
+  fillRoots();
+  render();
+});
 onClick('prev', () => move(-1));
 onClick('forward', () => move(1));
 onClick('reveal', reveal);
@@ -986,7 +1095,10 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if ($('play').hidden) return;
-  if (e.key === 'Escape') { finish(); return; }
+  if (e.key === 'Escape') {
+    finish();
+    return;
+  }
   if (e.altKey || e.ctrlKey || e.metaKey || e.target.matches('select, input:not([type="checkbox"])')) return;
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     if (e.target.closest('#board-scroll')) return; // as setas deslizam a escala
@@ -1011,7 +1123,9 @@ resized.observe($('board-scroll')); // a barra de deslize também muda o espaço
 
 // Deslizar o dedo no acorde também avança e recua (sempre a par dos botões).
 let touch = null;
-$('card').addEventListener('pointerdown', (e) => { touch = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY]; });
+$('card').addEventListener('pointerdown', (e) => {
+  touch = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY];
+});
 $('card').addEventListener('pointerup', (e) => {
   if (!touch) return;
   const dx = e.clientX - touch[0];
@@ -1021,10 +1135,17 @@ $('card').addEventListener('pointerup', (e) => {
   if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy) && !button.disabled) move(dx < 0 ? 1 : -1);
 });
 
-$('type').innerHTML = [[3, 'Tríades'], [4, 'Tétrades']]
-  .map(([n, label]) => `<optgroup label="${label}">${Object.entries(CHORDS)
-    .filter(([key]) => chordSize(key) === n)
-    .map(([key, chord]) => `<option value="${key}">${chord.label}</option>`).join('')}</optgroup>`)
+$('type').innerHTML = [
+  [3, 'Tríades'],
+  [4, 'Tétrades'],
+]
+  .map(
+    ([n, label]) =>
+      `<optgroup label="${label}">${Object.entries(CHORDS)
+        .filter(([key]) => chordSize(key) === n)
+        .map(([key, chord]) => `<option value="${key}">${chord.label}</option>`)
+        .join('')}</optgroup>`,
+  )
   .join('');
 // O browser pode repor valores antigos nos formulários; o estado manda.
 $('type').value = state.type;
@@ -1042,11 +1163,12 @@ rebuild();
 if (history.state?.play) history.back();
 
 if ('serviceWorker' in navigator) {
-  const ask = (worker, message) => new Promise((resolve) => {
-    const channel = new MessageChannel();
-    channel.port1.onmessage = (e) => resolve(e.data);
-    worker.postMessage(message, [channel.port2]);
-  });
+  const ask = (worker, message) =>
+    new Promise((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = (e) => resolve(e.data);
+      worker.postMessage(message, [channel.port2]);
+    });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(async (registration) => {
     const running = navigator.serviceWorker.ready.then(({ active }) => ask(active, 'versao'));
     // Uma app instalada pode ficar aberta dias: procurar versão nova ao voltar.

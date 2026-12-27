@@ -83,10 +83,17 @@ export function playable(frets, limit = COMFORT_SPAN) {
   return span(frets) <= limit && (!frets.includes(0) || Math.max(...frets) <= 5);
 }
 
-const permutations = (list) => (list.length < 2 ? [list]
-  : list.flatMap((first, i) => permutations(list.filter((_, j) => j !== i)).map((rest) => [first, ...rest])));
+const permutations = (list) =>
+  list.length < 2 ? [list] : list.flatMap((first, i) => permutations(list.filter((_, j) => j !== i)).map((rest) => [first, ...rest]));
 // Ordens dos graus da corda grave para a aguda: tríades só fechadas, tétrades por qualquer ordem.
-const ORDERS = { 3: [[0, 1, 2], [1, 2, 0], [2, 0, 1]], 4: permutations([0, 1, 2, 3]) };
+const ORDERS = {
+  3: [
+    [0, 1, 2],
+    [1, 2, 0],
+    [2, 0, 1],
+  ],
+  4: permutations([0, 1, 2, 3]),
+};
 
 /**
  * Todos os desenhos tocáveis de um acorde num grupo de cordas, do baixo mais grave para o mais agudo.
@@ -193,9 +200,7 @@ const shapeKey = (v) => `${v.group}|${v.frets}`;
 export function randomStep(pool, previous, random) {
   const pick = (list) => list[Math.floor(random() * list.length)];
   const last = previous && shapeKey(previous.v);
-  let chords = pool
-    .map((c) => ({ ...c, shapes: c.shapes.filter((v) => shapeKey(v) !== last) }))
-    .filter((c) => c.shapes.length);
+  let chords = pool.map((c) => ({ ...c, shapes: c.shapes.filter((v) => shapeKey(v) !== last) })).filter((c) => c.shapes.length);
   if (!chords.length) chords = pool; // só há um desenho
   if (!chords.length) return null;
   const others = chords.filter((c) => c.root !== previous?.root || c.type !== previous?.type);
@@ -295,8 +300,12 @@ export function noteFix(params) {
 export function isAnswer(v, { root, type, inv }) {
   const { intervals } = CHORDS[type];
   const pcs = v.midis.map(mod12);
-  return intervals.length === pcs.length && inv < intervals.length && pcs[0] === mod12(root + intervals[inv])
-    && intervals.every((interval) => pcs.includes(mod12(root + interval)));
+  return (
+    intervals.length === pcs.length &&
+    inv < intervals.length &&
+    pcs[0] === mod12(root + intervals[inv]) &&
+    intervals.every((interval) => pcs.includes(mod12(root + interval)))
+  );
 }
 
 // Todos os nomes certos de um desenho. Mais de um só nos acordes simétricos (aumentada e dim7).
