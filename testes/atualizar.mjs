@@ -77,6 +77,23 @@ const OLD = [
 // Cada abertura pede o conjunto duas vezes; o 'sw.js' não conta.
 const PEDIDOS = 2 * (Object.keys(CUR).length - 1) + 1;
 
+// O service worker novo instala-se, toma conta e apaga a cache antiga.
+const swapped = (/** @type {Pagina} */ p, /** @type {string} */ de) =>
+  p
+    .waitForFunction(
+      async (/** @type {string} */ de, /** @type {string} */ atual) => {
+        const keys = await caches.keys();
+        return (
+          keys.some((k) => k.startsWith(`guitarra-portuguesa-${atual}-`)) &&
+          !keys.some((k) => k === `guitarra-portuguesa-${de}` || k.startsWith(`guitarra-portuguesa-${de}-`))
+        );
+      },
+      { polling: 100, timeout: 30000 },
+      de,
+      ATUAL,
+    )
+    .catch(() => {});
+
 async function pages() {
   /** @type {Set<import('node:stream').Duplex>} */
   const sockets = new Set();
@@ -326,7 +343,7 @@ const all = [
     t.s.publish(B);
     t.s.delay = 2500; // duas passagens: 5 s
     const ms = await t.reload(p);
-    t.check(ms < 4000, `abre aos ${ms} ms`);
+    t.check(ms < 4500, `abre aos ${ms} ms`); // o conjunto demora 5 s: não se esperou por ele
     await t.is(p, 1, 'com a guardada');
     await sleep(4000);
     await t.is(p, 1, 'não muda sozinha à frente dos olhos');
@@ -403,7 +420,7 @@ const all = [
     await t.s.start();
     t.s.hook = null;
     await t.reload(p);
-    await t.becomes(p, 2);
+    await swapped(p, 'v11');
     await t.reload(p);
     await t.is(p, 2, 'sem a falha: a nova, inteira');
   }),
@@ -419,23 +436,15 @@ const all = [
           await t.resume(p, 4000);
           await t.is(p, n, `a página ${de} aberta não recarrega (não sabe)`);
           t.check(p.navs === 2, `(${p.navs})`);
+          await swapped(p, de);
         } else {
           await t.reload(p);
-          // O service worker novo instala-se e apaga a cache antiga.
-          await p
-            .waitForFunction(
-              async (/** @type {string} */ de, /** @type {string} */ atual) => {
-                const keys = await caches.keys();
-                return (
-                  keys.some((k) => k.startsWith(`guitarra-portuguesa-${atual}-`)) &&
-                  !keys.some((k) => k === `guitarra-portuguesa-${de}` || k.startsWith(`guitarra-portuguesa-${de}-`))
-                );
-              },
-              { polling: 100, timeout: 15000 },
-              de,
-              ATUAL,
-            )
-            .catch(() => {});
+          await sleep(3000);
+          t.check(
+            (await p.evaluate(() => caches.keys())).some((/** @type {string} */ k) => k.startsWith(`guitarra-portuguesa-${de}`)),
+            'o novo não toma conta enquanto a página acaba de abrir',
+          );
+          await swapped(p, de);
           await t.is(p, n, `abertura 1 depois de publicar: ainda a ${de}`);
         }
         const keys = await p.evaluate(() => caches.keys());

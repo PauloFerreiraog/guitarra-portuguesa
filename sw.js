@@ -133,8 +133,11 @@ sw.addEventListener('install', (event) => {
   event.waitUntil(
     refresh()
       .then(stored)
-      .then((saved) => {
+      .then(async (saved) => {
         if (!saved) throw new Error('nada guardado');
+        // Tomar conta a meio de uma abertura dava-lhe ficheiros de duas publicações, ou deixava-a sem
+        // algum: havendo um anterior, dar tempo a que a página que ele está a servir acabe de carregar.
+        if (sw.registration.active) await new Promise((resolve) => setTimeout(resolve, 2 * LIMIT));
         return sw.skipWaiting();
       }),
   );
