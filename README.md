@@ -36,8 +36,8 @@ npm run check    # tudo o que se segue, por ordem
 | `npm test` | testes de Node |
 | `npm run e2e` | testes no Chrome: a app nos três tamanhos, disposição, instalação e atualização |
 
-Os testes no Chrome também aceitam o endereço publicado: `npm run e2e -- https://exemplo.github.io/guitarra-portuguesa/` (o teste de atualização só corre localmente). As capturas ficam em `capturas/`.
+`npm run e2e -- --parte disposicao` corre só uma parte (os nomes estão em `testes/comum.mjs`). Os testes no Chrome também aceitam o endereço publicado: `npm run e2e -- https://exemplo.github.io/guitarra-portuguesa/` (o teste de atualização só corre localmente). As capturas ficam em `capturas/`.
 
 ## Como publicar
 
-`.github/workflows/verificar.yml` corre tudo em cada push e pull request. No `main`, e só se tudo passar, publica no GitHub Pages os ficheiros da app (a lista de `scripts/pacote.js`, verificada por `pacote.test.js`). Em "Settings → Pages" a origem tem de ser "GitHub Actions". Quando falha, o registo e as capturas ficam guardados na execução.
+`.github/workflows/verificar.yml` corre tudo em cada push e pull request, com as partes dos testes no Chrome em tarefas paralelas. No `main`, e só se tudo passar, publica no GitHub Pages os ficheiros da app (a lista de `scripts/pacote.js`, verificada por `pacote.test.js`). Em "Settings → Pages" a origem tem de ser "GitHub Actions". Quando falha, o registo e as capturas ficam guardados na execução.

@@ -10,6 +10,11 @@ import { fileURLToPath } from 'node:url';
 export const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 export const CAMINHO = '/guitarra-portuguesa/';
 export const TAMANHOS = ['375x812', '865x320', '1280x800'];
+// Os testes de browser, parte a parte. O workflow corre uma por tarefa, com a mesma lista (há um teste).
+export const PARTES = [
+  ...TAMANHOS.map((size) => ({ nome: `e2e-${size}`, script: 'e2e.mjs', args: [size] })),
+  ...['disposicao', 'instalar', 'atualizar'].map((nome) => ({ nome, script: `${nome}.mjs`, args: /** @type {string[]} */ ([]) })),
+];
 /** @type {Record<string, string>} */
 export const TIPOS = {
   '.html': 'text/html; charset=utf-8',

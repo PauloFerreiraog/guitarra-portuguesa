@@ -50,3 +50,20 @@ test('o workflow corre todos os passos do npm run check', () => {
     [],
   );
 });
+
+test('o workflow corre todas as partes dos testes de browser, e só publica depois de todas', async () => {
+  const { PARTES } = await import('./testes/comum.mjs');
+  const workflow = readFileSync(join(__dirname, '.github/workflows/verificar.yml'), 'utf8');
+  const matrix = workflow.match(/^ {8}parte: \[(.*)\]/m)?.[1].split(', ');
+  assert.deepEqual(
+    matrix,
+    PARTES.map((p) => p.nome),
+  );
+  assert.match(workflow, /npm run e2e -- --parte "\$PARTE"/);
+  assert.match(workflow, /PARTE: \$\{\{ matrix\.parte \}\}/);
+  assert.match(workflow, /needs: \[codigo, browser\]/);
+  assert.doesNotMatch(workflow, /exclude:|continue-on-error/);
+  // Cada ficheiro de testes de browser tem a sua parte: um novo não pode ficar de fora.
+  const scripts = readdirSync(join(__dirname, 'testes')).filter((f) => !['comum.mjs', 'correr.mjs'].includes(f));
+  assert.deepEqual([...new Set(PARTES.map((p) => p.script))].sort(), scripts.sort());
+});

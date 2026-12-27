@@ -1,10 +1,15 @@
-// node testes/correr.mjs [URL | pasta] : os quatro conjuntos de testes de browser, uns atrás dos outros
-// (cada um já corre em paralelo por dentro). Sem argumento serve a pasta do repositório.
+// node testes/correr.mjs [--parte nome] [URL | pasta] : os testes de browser. Sem argumentos corre todas as
+// partes da pasta do repositório: os conjuntos uns atrás dos outros, as partes de cada um em paralelo.
+// Com --parte corre só essa (o workflow dá um computador a cada).
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { RAIZ, TAMANHOS } from './comum.mjs';
+import { parseArgs } from 'node:util';
+import { PARTES, RAIZ } from './comum.mjs';
 
-const alvo = process.argv[2] ?? RAIZ;
+const { values, positionals } = parseArgs({ options: { parte: { type: 'string' } }, allowPositionals: true });
+const alvo = positionals[0] ?? RAIZ;
+const escolhidas = PARTES.filter((p) => !values.parte || p.nome === values.parte);
+if (!escolhidas.length) throw new Error(`Parte desconhecida: ${values.parte}. Há ${PARTES.map((p) => p.nome).join(', ')}.`);
 
 const run = (/** @type {string} */ script, /** @type {string[]} */ args) =>
   /** @type {Promise<{ out: string, code: number | null }>} */ (
@@ -24,22 +29,16 @@ const run = (/** @type {string} */ script, /** @type {string[]} */ args) =>
 /** @type {string[]} */
 const failed = [];
 let total = 0;
-/** @type {[string, string[][]][]} */
-const suites = [
-  ['e2e.mjs', TAMANHOS.map((size) => [size, alvo])],
-  ['disposicao.mjs', [[alvo]]],
-  ['instalar.mjs', [[alvo]]],
-  // A atualização publica versões inventadas num servidor próprio: não se aplica ao site público.
-  ['atualizar.mjs', /^https?:/.test(alvo) ? [] : [[alvo]]],
-];
-for (const [script, parts] of suites) {
+for (const script of new Set(escolhidas.map((p) => p.script))) {
   const start = Date.now();
-  const results = await Promise.all(parts.map((args) => run(script, args)));
+  // A atualização publica versões inventadas num servidor próprio: não se aplica ao site público.
+  const parts = script === 'atualizar.mjs' && /^https?:/.test(alvo) ? [] : escolhidas.filter((p) => p.script === script);
+  const results = await Promise.all(parts.map((p) => run(script, [...p.args, alvo])));
   let oks = 0;
   results.forEach(({ out, code }, i) => {
-    console.log(`\n===== ${script} ${parts[i][0]} (saída ${code}) =====\n${out}`);
+    console.log(`\n===== ${parts[i].nome} (saída ${code}) =====\n${out}`);
     oks += out.match(/^ok /gm)?.length ?? 0;
-    if (code) failed.push(`${script} ${parts[i][0]}`);
+    if (code) failed.push(parts[i].nome);
   });
   total += oks;
   console.log(parts.length ? `${script}: ${oks} ok em ${Math.round((Date.now() - start) / 1000)} s` : `${script}: não se aplica ao site público`);
