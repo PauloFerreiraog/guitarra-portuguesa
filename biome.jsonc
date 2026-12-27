@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**"] },
+  "files": { "includes": ["**", "!**/*.md"] },
   // 160 colunas e plicas: o mais perto do estilo que o código já tinha.
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 160, "lineEnding": "lf" },
   "javascript": { "formatter": { "quoteStyle": "single" } },
