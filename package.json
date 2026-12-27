@@ -1,0 +1,15 @@
+{
+  "name": "guitarra-portuguesa",
+  "private": true,
+  "description": "Ferramentas de desenvolvimento; a app é servida tal como está no repositório.",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {},
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "24.19.5",
+    "puppeteer-core": "26.3.0",
+    "typescript": "7.1.2"
+  }
+}

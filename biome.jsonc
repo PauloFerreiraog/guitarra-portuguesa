@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": { "includes": ["**"] },
+  // 160 colunas e plicas: o mais perto do estilo que o código já tinha.
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 160, "lineEnding": "lf" },
+  "javascript": { "formatter": { "quoteStyle": "single" } },
+  // O formatador de CSS abria todas as regras de uma linha; o style.css só passa pelo lint.
+  "css": { "formatter": { "enabled": false } },
+  "linter": { "enabled": true, "rules": { "recommended": true } },
+  "assist": { "enabled": true },
+  "overrides": [
+    {
+      "includes": ["style.css"],
+      "linter": {
+        "rules": {
+          // As regras estão agrupadas por ecrã; reordená-las por especificidade podia mudar o aspeto.
+          "style": { "noDescendingSpecificity": "off" }
+        }
+      }
+    },
+    {
+      "includes": ["index.html"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            // Os grupos com role="group" passariam a <fieldset>, com outro aspeto por defeito.
+            "useSemanticElements": "off",
+            // A escala desliza e tem de se alcançar pelo teclado.
+            "noNoninteractiveTabindex": "off",
+            // O aria-label da escala é posto pelo código; um <title> mostraria uma dica e podia dizer a resposta.
+            "noSvgWithoutTitle": "off"
+          }
+        }
+      }
+    }
+  ]
+}
