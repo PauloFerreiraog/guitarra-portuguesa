@@ -2,5 +2,5 @@
   // Testes e ferramentas em Node (o DOM entra pelas funções que correm dentro da página).
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "module": "nodenext", "moduleResolution": "nodenext", "types": ["node"], "lib": ["es2022", "dom", "dom.iterable"] },
-  "include": ["music.test.js", "testes/**/*.js", "testes/**/*.mjs"]
+  "include": ["music.test.js", "ficheiros.test.js", "testes/**/*.js", "testes/**/*.mjs"]
 }

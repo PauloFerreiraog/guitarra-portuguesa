@@ -10,17 +10,31 @@
 //   continua e serve a abertura seguinte.
 //
 // Mudar VERSION quando este ficheiro mudar. Os outros ficheiros chegam sem isso.
+//
+// Atenção a módulos novos: o service worker anterior não os tem em FILES e guardava o conjunto sem
+// eles. Ao juntar um, mudar também o nome do ficheiro de entrada (arranque.js): o anterior deixa de
+// conseguir descarregar o conjunto e fica com o antigo, inteiro, até este se instalar.
 // Os tipos do DOM não entram aqui (tsconfig.sw.json): `self` é o do service worker.
 const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
 /** @typedef {{ signature: string, files: Map<string, Response> }} Snapshot */
 
-const VERSION = 'v11';
+const VERSION = 'v12';
 const PREFIX = 'guitarra-portuguesa-';
 const CACHE = PREFIX + VERSION;
 const FILES = [
   'index.html',
   'style.css',
-  'app.js',
+  'arranque.js',
+  'estado.js',
+  'escala.js',
+  'parametros.js',
+  'escolha.js',
+  'pratica.js',
+  'perguntas.js',
+  'treino.js',
+  'som.js',
+  'instalar.js',
+  'atualizar.js',
   'music.js',
   'manifest.webmanifest',
   'icon-192.png',
@@ -85,7 +99,7 @@ async function refresh() {
   const set = await download();
   const signature = await sign(set);
   if (signature !== (await sign(await download()))) throw new Error('publicação a meio');
-  // no-store: com o max-age do Pages, o browser reutilizava um app.js antigo sem perguntar aqui.
+  // no-store: com o max-age do Pages, o browser reutilizava um módulo antigo sem perguntar aqui.
   /** @type {Map<string, Response>} */
   const files = new Map(
     set.map(({ file, headers, body }) => {

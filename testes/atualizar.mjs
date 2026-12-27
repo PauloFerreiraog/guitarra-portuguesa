@@ -25,6 +25,7 @@ import { CAMINHO, chrome, RAIZ, sleep, TIPOS, versao } from './comum.mjs';
 const repo = process.argv[2] ?? RAIZ;
 // Versões publicadas a sério, tiradas do historial: é delas que há quem tenha de passar para esta.
 const V10 = 'a6a8997';
+const V11 = '17a86fc';
 const ATUAL = await versao(repo);
 let fails = 0;
 let oks = 0;
@@ -55,14 +56,24 @@ function mark(/** @type {Ficheiros} */ files, /** @type {number} */ v) {
     out[f] = Buffer.from(fn(files[f].toString('utf8')));
   };
   text('index.html', (/** @type {string} */ s) => s.replace('Guitarra Portuguesa <span>', `V${v} <span>`));
-  text('app.js', (/** @type {string} */ s) => `${s}\ndocument.documentElement.dataset.app = '${v}';\n`);
+  // Todos os módulos juntam a sua versão na mesma marca: uma mistura fica à vista ("1+2").
+  for (const name of Object.keys(files).filter((f) => f.endsWith('.js') && f !== 'sw.js' && f !== 'music.js')) {
+    text(
+      name,
+      (/** @type {string} */ s) =>
+        `${s}\n{ const d = document.documentElement.dataset; d.app = [...new Set([...(d.app?.split('+') ?? []), '${v}'])].sort().join('+'); }\n`,
+    );
+  }
   text('music.js', (/** @type {string} */ s) => `${s}\nif (globalThis.document) document.documentElement.dataset.music = '${v}';\n`);
   text('style.css', (/** @type {string} */ s) => `${s}\n:root { --v: ${v}; }\n`);
   return out;
 }
 const CUR = read(undefined);
 const [A, B, C] = [1, 2, 3].map((v) => mark(CUR, v));
-const OLD = [{ de: 'v10', files: mark(read(V10), 10), n: 10 }];
+const OLD = [
+  { de: 'v10', files: mark(read(V10), 10), n: 10 },
+  { de: 'v11', files: mark(read(V11), 11), n: 11 },
+];
 // Cada abertura pede o conjunto duas vezes; o 'sw.js' não conta.
 const PEDIDOS = 2 * (Object.keys(CUR).length - 1) + 1;
 
@@ -329,7 +340,8 @@ const all = [
     const p = await t.page();
     t.s.publish(B);
     for (const [what, action, file] of [
-      ['app.js cortado', 'cut', 'app.js'],
+      ['arranque.js cortado', 'cut', 'arranque.js'],
+      ['um módulo 404', '404', 'perguntas.js'],
       ['music.js 404', '404', 'music.js'],
       ['style.css a meio do corpo', 'half', 'style.css'],
     ]) {
@@ -349,7 +361,7 @@ const all = [
     let now = 1;
     /** @type {string[]} */
     const results = [];
-    // Publica no k-ésimo pedido da abertura, para todos os k (2 passagens de 9 ficheiros).
+    // Publica no k-ésimo pedido da abertura, para todos os k (duas passagens pelo conjunto).
     for (let k = 1; k <= PEDIDOS; k++) {
       const next = now === 2 ? 3 : 2;
       let n = 0;
@@ -370,6 +382,30 @@ const all = [
       `${PEDIDOS} momentos de publicação, nenhuma mistura (${results.join('')})`,
     );
     await t.is(p, now, 'no fim, a publicada');
+  }),
+  // O service worker da v11 não conhece os módulos. Como o ficheiro de entrada mudou de nome, não consegue
+  // juntar o conjunto novo à sua maneira: fica com a v11 inteira até o novo ter todos os ficheiros.
+  scenario(`v11, o novo não se chega a instalar (${ATUAL})`, OLD[1].files, async (/** @type {Cenario} */ t) => {
+    const p = await t.page();
+    await t.reload(p);
+    await t.is(p, 11, 'v11 instalada');
+    t.s.publish(B);
+    t.s.hook = (/** @type {string} */ name) => (name === 'perguntas.js' ? '404' : null);
+    for (const n of [1, 2]) {
+      await t.reload(p);
+      await t.is(p, 11, `abertura ${n} com a falha: a v11 inteira`);
+    }
+    await t.s.stop();
+    await t.reload(p);
+    await t.is(p, 11, 'sem rede: a v11 inteira');
+    await p.click('#start');
+    t.check(await playing(p), 'e pratica-se');
+    await t.s.start();
+    t.s.hook = null;
+    await t.reload(p);
+    await t.becomes(p, 2);
+    await t.reload(p);
+    await t.is(p, 2, 'sem a falha: a nova, inteira');
   }),
   ...OLD.flatMap(({ de, files, n }) =>
     ['reabrir', 'voltar sem fechar', 'recarregar no mesmo separador'].map((how, i) =>

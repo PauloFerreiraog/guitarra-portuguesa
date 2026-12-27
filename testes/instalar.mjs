@@ -268,7 +268,7 @@ async function run([w, h]) {
     files: (await (await caches.open((await caches.keys())[0])).keys()).map((r) => r.url.split('/').pop()),
   }));
   check(
-    cache.keys.length === 1 && cache.keys[0].startsWith(CACHE) && cache.files.includes('app.js') && !cache.files.some((f) => f?.startsWith('screenshot')),
+    cache.keys.length === 1 && cache.keys[0].startsWith(CACHE) && cache.files.includes('arranque.js') && !cache.files.some((f) => f?.startsWith('screenshot')),
     `cache ${CACHE} sem capturas: ${cache.files.length} ficheiros`,
   );
   check(!errors.length, `consola sem erros ${errors.join(' | ')}`);
