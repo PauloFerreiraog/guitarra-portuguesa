@@ -12,9 +12,28 @@ App web (PWA) para treinar tríades e tétrades na guitarra portuguesa, nas afin
 - No iPhone e no iPad é por Partilhar, Adicionar ao ecrã principal.
 - As capturas `screenshot-*.png` são da app e só servem a janela de instalação (não vão para a cache).
 - O `id` do manifest é relativo à origem: se a pasta publicada mudar de nome, não o mudar (é a identidade da app instalada).
-- HTML, CSS e JavaScript simples, sem dependências nem build.
-- Testes: `node --test`
+- HTML, CSS e JavaScript simples: a app não tem dependências nem build. As dependências do `package.json` são só de desenvolvimento.
 - Para experimentar, servir a pasta por HTTP (os módulos não abrem a partir de `file://`).
 - Atualizações: o `sw.js` vai primeiro à rede e só serve a cache sem internet ou se a rede demorar mais de 3 s. Os ficheiros de uma abertura são sempre da mesma publicação. A app que volta do segundo plano recarrega sozinha no ecrã de escolha (a meio da prática, só depois de "Terminar").
-- Um ficheiro novo da app tem de entrar em `FILES` no `sw.js`. `VERSION` só muda quando o próprio `sw.js` muda.
+- Um ficheiro novo da app tem de entrar em `FILES` no `sw.js` (há um teste que falha se faltar). `VERSION` só muda quando o próprio `sw.js` muda.
+- Ao juntar um módulo novo, mudar também o nome do ficheiro de entrada (`arranque.js`): o service worker já instalado não conhece o módulo e, sem essa mudança, podia guardar o conjunto sem ele.
 - Contexto do produto em `PRODUCT.md`, sistema visual em `DESIGN.md`.
+
+## Como verificar
+
+Precisa de Node 22.12 ou mais recente, do Google Chrome instalado (ou o caminho na variável `CHROME_PATH`) e do historial completo do git (o teste de atualização parte de versões publicadas).
+
+```sh
+npm ci
+npm run check    # tudo o que se segue, por ordem
+```
+
+| Comando | O que faz |
+| --- | --- |
+| `npm run lint` | Biome: lint e formatação, sem mudar ficheiros |
+| `npm run format` | Biome: corrige e formata |
+| `npm run types` | TypeScript só a verificar o JavaScript (JSDoc) |
+| `npm test` | testes de Node |
+| `npm run e2e` | testes no Chrome: a app nos três tamanhos, instalação e atualização |
+
+Os testes no Chrome também aceitam o endereço publicado: `npm run e2e -- https://exemplo.github.io/guitarra-portuguesa/` (o teste de atualização só corre localmente). As capturas ficam em `capturas/`.

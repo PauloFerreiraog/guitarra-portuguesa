@@ -30,7 +30,7 @@ Em "Treino livre" e "Ciclo de quintas", mãos ocupadas com o instrumento; em "No
 - Os desenhos têm de se tocar: até 4 trastos (5, "esticado", à escolha no "Treino livre" e por defeito nas tétrades do ciclo; nunca em "Acordes"); com cordas soltas, nada acima do trasto 5. Tríades fechadas; tétrades por qualquer ordem em 4 cordas juntas, sempre a subir, com a inversão dada pela nota mais grave.
 - Por defeito só entram desenhos com todos os trastos entre 0 e 12. "Do trasto" e "Ao trasto" (0 a 22) mudam a zona, a mesma nos quatro modos.
 - Português de Portugal.
-- Sem contas, sem dados guardados, sem dependências nem build. Funciona sem internet (PWA), com caminhos relativos.
+- Sem contas, sem dados guardados, sem dependências na app nem build. Funciona sem internet (PWA), com caminhos relativos.
 - Sem metrónomo.
 
 ## Brand Commitments
